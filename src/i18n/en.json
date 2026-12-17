@@ -298,6 +298,13 @@
     "unmute": "Unmute audio",
     "volume": "Volume",
     "up_next": "Up Next"
+  },
+  "consent": {
+    "banner_title": "Cookie Settings",
+    "banner_body": "We use analytics cookies to understand how readers interact with this site. Choose whether to accept or reject analytics cookies.",
+    "accept_button": "Accept",
+    "reject_button": "Reject",
+    "cookie_settings": "Cookie settings"
   }
 }
 

@@ -305,6 +305,15 @@ export interface LiveDict {
 }
 
 
+export interface ConsentDict {
+	banner_title: string;
+	banner_body: string;
+	accept_button: string;
+	reject_button: string;
+	cookie_settings: string;
+}
+
+
 export interface C7TranslationSchema {
 	nav: NavDict;
 	pillars: PillarsDict;
@@ -324,5 +333,6 @@ export interface C7TranslationSchema {
 	dispatch: DispatchDict;
 	theme: ThemeDict;
 	live: LiveDict;
+	consent: ConsentDict;
 }
 

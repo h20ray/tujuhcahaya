@@ -7,8 +7,8 @@ import {
 	type Locale,
 	DEFAULT_LOCALE,
 	use7cTranslation,
-	get7cLocalizedPath,
 } from "../../i18n/utils";
+import { get7cAlternatePath } from "../../lib/7c-seo";
 
 export interface NavItem {
 	name: string;
@@ -51,8 +51,8 @@ const { t } = use7cTranslation(locale);
 const prefix = locale === "en" ? "/en" : "";
 const currentPath = propCurrentPath ?? Astro.url.pathname;
 
-const idPath = get7cLocalizedPath(currentPath, "id");
-const enPath = get7cLocalizedPath(currentPath, "en");
+const idPath = get7cAlternatePath(Astro.url.pathname, "id") ?? "/";
+const enPath = get7cAlternatePath(Astro.url.pathname, "en") ?? "/en";
 
 // Shortened 7C Navigation Contract: "News" (Mega Menu), "Live", "Tentang Kami"
 const defaultNavItems: NavItem[] = [
@@ -116,6 +116,7 @@ const megaMenuId = `c7-rn-megamenu-${Math.random().toString(36).slice(2, 9)}`;
 import "./C7ResizableNavbar.css";
 ---
 
+<header class="c7-rn-header">
 <c7-resizable-navbar class:list={["c7-resizable-navbar", className]}>
 	<div class="c7-rn-shell c7-rn-desktop-shell">
 		<div class="c7-rn-brand-group">
@@ -389,5 +390,8 @@ import "./C7ResizableNavbar.css";
 		</div>
 	</div>
 </c7-resizable-navbar>
+</header>
+
+<style>.c7-rn-header { position: sticky; top: 0; z-index: 250; width: 100%; flex-shrink: 0; align-self: stretch; pointer-events: none; }</style>
 
 <script src="./C7ResizableNavbar.ts"></script>

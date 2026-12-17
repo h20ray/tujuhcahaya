@@ -8,6 +8,7 @@ import {
 import { resolveStarterSiteIdentity } from "../utils/site-identity";
 import { resolve7cLegacyUrl } from "../lib/7c-url-guardian";
 import { C7_CANONICAL_ORIGIN } from "../lib/7c-seo";
+import { build7cMetaDescription } from "../lib/7c-seo-meta";
 import { get7cRelatedPosts } from "../lib/7c-cms";
 import C7ArticleView from "../components/views/C7ArticleView.astro";
 
@@ -47,9 +48,11 @@ const seo = getSeoMeta(entry, {
 	siteTitle,
 	siteUrl: C7_CANONICAL_ORIGIN,
 	path: Astro.url.pathname.replace(/\/$/, ""),
-	defaultDescription: (typeof entry.data.excerpt === "string" && entry.data.excerpt.trim())
-		? entry.data.excerpt.trim()
-		: `${entry.data.title} — Liputan mendalam, perspektif segar kultur pop, teknologi, dan musik di Tujuhcahaya.`,
+	defaultDescription: build7cMetaDescription(
+		(typeof entry.data.excerpt === "string" && entry.data.excerpt.trim())
+			? entry.data.excerpt
+			: `${entry.data.title} — Liputan mendalam, perspektif segar kultur pop, teknologi, dan musik di Tujuhcahaya.`
+	),
 });
 
 const categories = entry.data.terms?.category ?? [];

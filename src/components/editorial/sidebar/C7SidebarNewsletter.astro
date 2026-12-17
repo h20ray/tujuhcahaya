@@ -23,6 +23,8 @@ const { t } = use7cTranslation(locale);
 	<form class="c7-newsletter-form" action="#">
 		<input
 			type="email"
+			name="email"
+			autocomplete="email"
 			required
 			placeholder={t.sidebar.newsletter_placeholder}
 			class="c7-newsletter-input"

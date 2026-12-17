@@ -65,6 +65,11 @@ const prefix = isEn ? "/en" : "";
 						{t.submission.title}
 					</a>
 				</li>
+				<li class="c7-uni-link-item">
+					<button type="button" class="c7-uni-link c7-uni-cookie-btn" data-c7-open-consent>
+						{t.consent.cookie_settings}
+					</button>
+				</li>
 			</ul>
 		</nav>
 
@@ -138,6 +143,18 @@ const prefix = isEn ? "/en" : "";
 	<!-- Sub-bar (Copyright, Theme Switcher & EmDash Credit) -->
 	<C7FooterSubbar locale={locale} />
 </footer>
+
+<script is:inline>
+	// ClientRouter can run this again on each navigation: bind once.
+	if (!window.__c7ConsentLinkBound) {
+	window.__c7ConsentLinkBound = true;
+	document.addEventListener("click", (e) => {
+		const target = e.target instanceof Element ? e.target.closest("[data-c7-open-consent]") : null;
+		if (!target) return;
+		window.dispatchEvent(new CustomEvent("c7:open-consent"));
+	});
+	}
+</script>
 
 <style>
 	/* blog.google Minimalist Uni-Footer for 7C */
@@ -228,6 +245,14 @@ const prefix = isEn ? "/en" : "";
 	.c7-uni-link:hover {
 		color: var(--7c-sys-primary);
 		text-decoration: underline;
+	}
+
+	.c7-uni-cookie-btn {
+		background: none;
+		border: none;
+		padding: 0;
+		font-family: inherit;
+		cursor: pointer;
 	}
 
 	/* Social Network Icon Buttons */

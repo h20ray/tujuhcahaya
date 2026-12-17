@@ -10,11 +10,11 @@ interface Props {
 
 const { locale = DEFAULT_LOCALE } = Astro.props;
 const { t } = use7cTranslation(locale);
-const isEn = locale === "en";
+const SEARCH_ACTIONS: Record<Locale, string> = { id: "/cari", en: "/en/search" };
 ---
 
 <section class="c7-sidebar-card c7-sidebar-search-card" aria-label={t.sidebar.search_title}>
-	<form method="get" action={isEn ? "/en/posts" : "/posts"} class="c7-search-form" role="search">
+	<form method="get" action={SEARCH_ACTIONS[locale]} class="c7-search-form" role="search">
 		<label for="c7-sidebar-search-input" class="sr-only">
 			{t.sidebar.search_title}
 		</label>

@@ -298,6 +298,13 @@
     "unmute": "Aktifkan suara",
     "volume": "Volume",
     "up_next": "Segera"
+  },
+  "consent": {
+    "banner_title": "Pengaturan Cookie",
+    "banner_body": "Kami menggunakan cookie analitik untuk memahami cara pembaca berinteraksi dengan situs ini. Pilih untuk menerima atau menolak cookie analitik.",
+    "accept_button": "Terima",
+    "reject_button": "Tolak",
+    "cookie_settings": "Pengaturan cookie"
   }
 }
 

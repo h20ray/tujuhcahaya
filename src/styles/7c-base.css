@@ -80,9 +80,14 @@ a {
   transition: color 0.15s ease, opacity 0.15s ease;
 }
 
-img {
+img,
+video,
+iframe {
   max-width: 100%;
   height: auto;
+}
+
+img {
   display: block;
 }
 

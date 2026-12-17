@@ -50,6 +50,8 @@ const kicker = t.author.kicker;
 const countText = format(t.author.published_stories, { count: total.toLocaleString(locale === "en" ? "en-US" : "id-ID") });
 const subnavTitle = format(t.author.all_stories_by, { author: author.name.toUpperCase() });
 const authorBaseUrl = get7cLocalizedPath(`/author/${author.slug}`, locale);
+// Page 2+ is its own page, so it is its own canonical (page 1 stays the bare URL).
+const canonicalUrl = page > 1 ? `${authorBaseUrl}?page=${page}` : authorBaseUrl;
 const homeUrl = locale === "en" ? "/en" : "/";
 
 const breadcrumbItems = [
@@ -68,7 +70,7 @@ const personJsonLd = build7cPersonJsonLd({
 });
 ---
 
-<Base title={pageTitle} description={pageDesc}>
+<Base title={pageTitle} description={pageDesc} canonical={canonicalUrl}>
 	<script type="application/ld+json" set:html={safeJsonLd(breadcrumbsJsonLd)} />
 	<script type="application/ld+json" set:html={safeJsonLd(personJsonLd)} />
 
@@ -196,12 +198,12 @@ const personJsonLd = build7cPersonJsonLd({
 
 			<div class="dispatch-pagination">
 				{page > 1 && (
-					<a href={`${authorBaseUrl}?page=${page - 1}`} class="dispatch-page-btn">
+					<a href={`${authorBaseUrl}?page=${page - 1}`} rel="prev" class="dispatch-page-btn">
 						&larr; {t.author.previous}
 					</a>
 				)}
 				{hasMore && (
-					<a href={`${authorBaseUrl}?page=${page + 1}`} class="dispatch-page-btn primary">
+					<a href={`${authorBaseUrl}?page=${page + 1}`} rel="next" class="dispatch-page-btn primary">
 						{t.author.next} &rarr;
 					</a>
 				)}

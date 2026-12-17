@@ -1,0 +1,33 @@
+/**
+ * 7C SEO Meta Description Builder
+ */
+
+/**
+ * Clean and truncate an excerpt or fallback text into a valid meta description.
+ * - Strips trailing WordPress/CMS ellipsis markers (`[…]`, `[...]`, `...`, `…`)
+ * - If longer than `max`, cuts at the last sentence end before `max` when > 80 chars
+ * - Otherwise cuts at the last word boundary before `max` and appends `…`
+ */
+export function build7cMetaDescription(text: string, max = 150): string {
+	const cleaned = (text ?? "")
+		.replace(/\s+/g, " ")
+		.trim()
+		.replace(/\s*(?:\[…\]|\[\.\.\.\]|…|\.\.\.)\s*$/, "")
+		.trim();
+
+	if (!cleaned || cleaned.length <= max) {
+		return cleaned;
+	}
+
+	const slice = cleaned.slice(0, max);
+	const sentenceMatches = [...slice.matchAll(/[.!?](?=\s|$)/g)];
+	const lastSentence = sentenceMatches.at(-1);
+	if (lastSentence && lastSentence.index !== undefined && lastSentence.index + 1 > 80) {
+		return slice.slice(0, lastSentence.index + 1).trim();
+	}
+
+	const wordSlice = cleaned.slice(0, Math.max(1, max - 1));
+	const lastSpace = wordSlice.lastIndexOf(" ");
+	const base = lastSpace > 0 ? wordSlice.slice(0, lastSpace) : wordSlice;
+	return `${base.replace(/[,;:\s]+$/, "")}…`;
+}

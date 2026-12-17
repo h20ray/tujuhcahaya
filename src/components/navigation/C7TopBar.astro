@@ -3,8 +3,8 @@ import {
 	type Locale,
 	DEFAULT_LOCALE,
 	use7cTranslation,
-	get7cLocalizedPath,
 } from "../../i18n/utils";
+import { get7cAlternatePath } from "../../lib/7c-seo";
 
 interface Props {
 	currentDateStr: string;
@@ -15,8 +15,8 @@ const { currentDateStr, locale = DEFAULT_LOCALE } = Astro.props;
 const { t } = use7cTranslation(locale);
 
 const currentPath = Astro.url.pathname;
-const idPath = get7cLocalizedPath(currentPath, "id");
-const enPath = get7cLocalizedPath(currentPath, "en");
+const idPath = get7cAlternatePath(currentPath, "id") ?? "/";
+const enPath = get7cAlternatePath(currentPath, "en") ?? "/en";
 ---
 
 <div class="c7-top-bar">

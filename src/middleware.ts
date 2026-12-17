@@ -32,6 +32,14 @@ function isPublicCacheableHtml(request: Request, url: URL, response: Response): 
 
 
 export const onRequest = defineMiddleware(async (context, next) => {
+	if (context.url.hostname === "tujuhcahaya.com") {
+		return new Response(null, {
+			status: 301,
+			headers: {
+				Location: `https://www.tujuhcahaya.com${context.url.pathname}${context.url.search}`,
+			},
+		});
+	}
 	if (GONE_PATHS.test(context.url.pathname)) {
 		return new Response("Gone", {
 			status: 410,
@@ -45,7 +53,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
 		keeper = (duplicateRedirects as Record<string, string>)[decodeURIComponent(dupPath)];
 	} catch {}
 	if (keeper) {
-		return new Response(null, { status: 301, headers: { Location: `/${keeper}` } });
+		return new Response(null, {
+			status: 301,
+			headers: { Location: `https://www.tujuhcahaya.com/${keeper}` },
+		});
 	}
 	const response = await next();
 

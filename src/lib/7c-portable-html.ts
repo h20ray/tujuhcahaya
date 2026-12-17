@@ -13,8 +13,15 @@ type C7PtBlock = {
 	listItem?: string;
 	children?: C7PtSpan[];
 	markDefs?: Array<{ _key?: string; _type?: string; href?: string }>;
-	asset?: { url?: string };
+	asset?: {
+		url?: string;
+		width?: number;
+		height?: number;
+		metadata?: { dimensions?: { width?: number; height?: number } };
+	};
 	url?: string;
+	width?: number;
+	height?: number;
 	alt?: string;
 	caption?: string;
 };
@@ -72,8 +79,12 @@ export function c7PortableToHtml(raw: string | null | undefined, base = ""): str
 		} else if (b._type === "image") {
 			const src = c7Abs(b.asset?.url || b.url || "", base);
 			if (!src) continue;
+			const rawW = b.width ?? b.asset?.width ?? b.asset?.metadata?.dimensions?.width;
+			const rawH = b.height ?? b.asset?.height ?? b.asset?.metadata?.dimensions?.height;
+			const widthAttr = typeof rawW === "number" && Number.isFinite(rawW) && rawW > 0 ? ` width="${Math.round(rawW)}"` : "";
+			const heightAttr = typeof rawH === "number" && Number.isFinite(rawH) && rawH > 0 ? ` height="${Math.round(rawH)}"` : "";
 			const cap = b.caption ? `<figcaption>${c7Html(b.caption)}</figcaption>` : "";
-			out.push(`<figure><img src="${c7Html(src)}" alt="${c7Html(b.alt)}" />${cap}</figure>`);
+			out.push(`<figure><img src="${c7Html(src)}" alt="${c7Html(b.alt)}"${widthAttr}${heightAttr} loading="lazy" decoding="async" />${cap}</figure>`);
 		}
 	}
 	if (list) out.push(`</${list}>`);

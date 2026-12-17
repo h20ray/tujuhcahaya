@@ -120,6 +120,7 @@ export function openDrawer(itemData: C7DispatchPreviewData): void {
 	// 4. Reveal drawer & backdrop with smooth animation
 	backdrop.hidden = false;
 	drawer.hidden = false;
+	drawer.inert = false;
 	requestAnimationFrame(() => {
 		backdrop.classList.add("is-visible");
 		drawer.classList.add("is-open");
@@ -135,10 +136,12 @@ export function closeDrawer(): void {
 
 	backdrop.classList.remove("is-visible");
 	drawer.classList.remove("is-open");
+	drawer.inert = true;
 
 	setTimeout(() => {
 		backdrop.hidden = true;
 		drawer.hidden = true;
+		drawer.inert = true;
 		document.body.style.overflow = "";
 		lastFocusedElement?.focus();
 	}, 260);
@@ -153,6 +156,7 @@ export function closeDrawerImmediate(): void {
 	if (drawer) {
 		drawer.classList.remove("is-open");
 		drawer.hidden = true;
+		drawer.inert = true;
 	}
 	document.body.style.overflow = "";
 }

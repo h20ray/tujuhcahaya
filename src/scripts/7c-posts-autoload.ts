@@ -31,6 +31,9 @@ export function initPostsAutoload(): void {
 
 	if (!sentinel || !table) return;
 
+	const nextLink = document.querySelector<HTMLElement>("[data-c7-next]");
+	if (nextLink) nextLink.style.display = "none";
+
 	let nextCursor = sentinel.getAttribute("data-next-cursor");
 	const locale = sentinel.getAttribute("data-locale") || "id";
 	const category = sentinel.getAttribute("data-category") || "";

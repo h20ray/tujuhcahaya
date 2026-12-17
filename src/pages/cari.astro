@@ -1,0 +1,66 @@
+---
+import { search } from "emdash";
+import Base from "../layouts/Base.astro";
+import { get7cLocalizedPath, use7cTranslation } from "../i18n/utils";
+
+const locale = "id";
+const { t, format } = use7cTranslation(locale);
+const query = (Astro.url.searchParams.get("q") || "").trim();
+const cursor = Astro.url.searchParams.get("cursor") || undefined;
+const response = query
+	? await search(query, { collections: ["posts", "pages"], locale, limit: 20, cursor })
+	: { items: [], nextCursor: undefined };
+const collectionBadge: Record<string, string> = { posts: t.palette.badge_story, pages: t.palette.badge_page };
+---
+
+<Base title={query ? `${t.sidebar.search_title}: ${query}` : t.sidebar.search_title} robots="noindex, follow">
+	<section class="c7-search-page" aria-label={t.sidebar.search_title}>
+		<header class="c7-search-page-header">
+			<h1 class="c7-search-page-title">{t.sidebar.search_title}</h1>
+			<form method="get" action="/cari" class="c7-search-page-form" role="search">
+				<input type="search" name="q" value={query} placeholder={t.sidebar.search_placeholder} aria-label={t.sidebar.search_title} class="c7-search-page-input" />
+				<button type="submit" class="c7-search-page-btn">{t.sidebar.search_title}</button>
+			</form>
+		</header>
+		{!query ? (
+			<p class="c7-search-page-empty">{t.palette.initial_prompt}</p>
+		) : response.items.length === 0 ? (
+			<div class="c7-search-page-empty">
+				<p>{format(t.palette.no_results, { query })}</p>
+				<p>{t.palette.no_results_hint}</p>
+			</div>
+		) : (
+			<ul class="c7-search-page-list">
+				{response.items.map((item) => (
+					<li class="c7-search-page-item">
+						<a href={get7cLocalizedPath(`/${item.slug || ""}`, locale)} class="c7-search-page-link">
+							<span class="c7-search-page-badge">{collectionBadge[item.collection] || item.collection}</span>
+							<h2 class="c7-search-page-item-title">{item.title || item.slug}</h2>
+							{item.snippet && <p class="c7-search-page-snippet" set:html={item.snippet} />}
+						</a>
+					</li>
+				))}
+			</ul>
+		)}
+		{response.nextCursor && (
+			<nav class="c7-search-page-pagination">
+				<a href={`?q=${encodeURIComponent(query)}&cursor=${encodeURIComponent(response.nextCursor)}`} class="pagination-btn">
+					{t.editorial.next_page} &rarr;
+				</a>
+			</nav>
+		)}
+	</section>
+</Base>
+<style>
+	.c7-search-page { max-width: 780px; margin: 2.5rem auto; padding: 0 1.25rem; }
+	.c7-search-page-title { font-family: var(--7c-font-display); font-size: 1.75rem; margin: 0 0 1rem; color: var(--7c-sys-on-surface); }
+	.c7-search-page-form { display: flex; gap: 0.65rem; margin-bottom: 2rem; }
+	.c7-search-page-input { flex: 1; padding: 0.7rem 1rem; border-radius: 9999px; border: 1px solid var(--7c-sys-outline-variant); background: var(--7c-sys-surface-container-low); color: var(--7c-sys-on-surface); }
+	.c7-search-page-btn { padding: 0.7rem 1.35rem; border-radius: 9999px; border: none; background: var(--7c-sys-primary); color: var(--7c-sys-on-primary); font-weight: 600; cursor: pointer; }
+	.c7-search-page-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
+	.c7-search-page-link { display: block; padding: 1.1rem 1.25rem; border-radius: 16px; background: var(--7c-sys-surface-container-low); text-decoration: none; color: inherit; }
+	.c7-search-page-badge { font-family: var(--7c-font-mono); font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--7c-sys-primary); }
+	.c7-search-page-item-title { font-size: 1.15rem; margin: 0.25rem 0 0.4rem; color: var(--7c-sys-on-surface); }
+	.c7-search-page-snippet, .c7-search-page-empty { color: var(--7c-sys-on-surface-variant); font-size: 0.92rem; line-height: 1.55; margin: 0; }
+	.c7-search-page-pagination { margin-top: 1.75rem; display: flex; justify-content: flex-end; }
+</style>

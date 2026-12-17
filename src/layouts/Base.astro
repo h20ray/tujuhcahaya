@@ -13,6 +13,7 @@ import {
 import C7ResizableNavbar from "../components/navigation/C7ResizableNavbar.astro";
 import C7CommandPalette from "../components/navigation/C7CommandPalette.astro";
 import C7Footer from "../components/navigation/C7Footer.astro";
+import C7ConsentBanner from "../components/ui/C7ConsentBanner.astro";
 import { resolveStarterSiteIdentity } from "../utils/site-identity";
 import { C7RadioPlayer } from "@tujuhcahaya/radio-player/client";
 import "@tujuhcahaya/live-chat/styles.css";
@@ -68,12 +69,17 @@ const titleIncludesSiteName =
 	title.startsWith(`${siteTitle} | `) ||
 	title.endsWith(` | ${siteTitle}`) ||
 	title.endsWith(` — ${siteTitle}`);
-const fullTitle = titleIncludesSiteName ? title : `${title} — ${siteTitle}`;
+const titleSuffix = ` — ${siteTitle}`;
+const fullTitle =
+	!titleIncludesSiteName && title.length + titleSuffix.length <= 60
+		? `${title}${titleSuffix}`
+		: title;
 const pageDescription = description ?? siteTagline;
 const menu = menuResult.data;
 
 import { get7cLocaleFromUrl, use7cTranslation } from "../i18n/utils";
 import { get7cHreflangLinks, resolve7cCanonicalUrl, C7_CANONICAL_ORIGIN, build7cHomeJsonLd, safeJsonLd } from "../lib/7c-seo";
+import { C7_DEFAULT_FEATURED_IMAGE } from "../lib/7c-cms-images";
 
 const currentPath = Astro.url.pathname;
 const cleanCurrentPath = currentPath === "/" || currentPath === "" ? "/" : currentPath.replace(/\/$/, "");
@@ -84,7 +90,10 @@ const resolvedCanonical = noindex ? null : resolve7cCanonicalUrl(cleanCurrentPat
 const resolvedRobots = noindex
 	? "noindex, nofollow"
 	: (robots || "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1");
-const hreflangLinks = !content && !noindex ? get7cHreflangLinks(cleanCurrentPath, C7_CANONICAL_ORIGIN) : [];
+// Paginated archives (?cursor=, ?page=) are self-canonical, so a hreflang set built from the
+// bare path would point at page 1 instead of back at this page. Emit none there.
+const isPaginated = Astro.url.searchParams.has("cursor") || Astro.url.searchParams.has("page");
+const hreflangLinks = !content && !noindex && !isPaginated ? get7cHreflangLinks(cleanCurrentPath, C7_CANONICAL_ORIGIN) : [];
 
 const currentDateStr = new Date().toLocaleDateString(locale === "en" ? "en-US" : "id-ID", {
 	weekday: "long",
@@ -114,7 +123,7 @@ const pageCtx = createPublicPageContext({
 
 const defaultOgImage =
 	settingsResult.data?.seo?.defaultOgImage?.url ||
-	`${C7_CANONICAL_ORIGIN}/images/default-featured-image.png`;
+	new URL(C7_DEFAULT_FEATURED_IMAGE, C7_CANONICAL_ORIGIN).href;
 const runtime = getPageRuntime(Astro.locals as unknown as Record<string, unknown>);
 let headMetadataHtml = "";
 let headFragmentsHtml = "";
@@ -154,21 +163,56 @@ if (runtime) {
 		<!-- RSS 2.0 Feed Discovery -->
 		<link rel="alternate" type="application/rss+xml" title="Tujuhcahaya RSS Feed" href={`${C7_CANONICAL_ORIGIN}/rss.xml`} />
 
-		<!-- Google Analytics 4 (GA4) -->
-		<script async src="https://www.googletagmanager.com/gtag/js?id=G-RTKL73NL9S"></script>
+		<!-- Google Analytics 4 (GA4) + Consent Mode v2 (gated until consent granted) -->
 		<script is:inline>
 			window.dataLayer = window.dataLayer || [];
 			function gtag(){dataLayer.push(arguments);}
-			gtag('js', new Date());
-			gtag('config', 'G-RTKL73NL9S', { send_page_view: false });
+			window.gtag = gtag;
 
-			document.addEventListener('astro:page-load', function () {
-				gtag('event', 'page_view', {
-					page_title: document.title,
-					page_location: window.location.href,
-					page_path: window.location.pathname + window.location.search,
+			(function () {
+				var consent = "denied";
+				try {
+					if (localStorage.getItem("c7-consent") === "granted") {
+						consent = "granted";
+					}
+				} catch (_) {}
+
+				gtag("consent", "default", {
+					ad_storage: "denied",
+					ad_user_data: "denied",
+					ad_personalization: "denied",
+					analytics_storage: consent,
+					wait_for_update: 500,
 				});
-			});
+				gtag("js", new Date());
+				gtag("config", "G-RTKL73NL9S", { send_page_view: false });
+
+				function loadGtagScript() {
+					if (window.__c7GtagLoaded) return;
+					window.__c7GtagLoaded = true;
+					var s = document.createElement("script");
+					s.async = true;
+					s.src = "https://www.googletagmanager.com/gtag/js?id=G-RTKL73NL9S";
+					document.head.appendChild(s);
+				}
+
+				if (consent === "granted") {
+					loadGtagScript();
+				} else {
+					window.addEventListener("c7:consent-granted", loadGtagScript, { once: true });
+				}
+
+				if (!window.__c7PageViewBound) {
+					window.__c7PageViewBound = true;
+					document.addEventListener("astro:page-load", function () {
+						gtag("event", "page_view", {
+							page_title: document.title,
+							page_location: window.location.href,
+							page_path: window.location.pathname + window.location.search,
+						});
+					});
+				}
+			})();
 		</script>
 
 		<!-- Google Search Console Verification Hook -->
@@ -198,9 +242,7 @@ if (runtime) {
 		<Fragment set:html={headMetadataHtml} />
 		<Fragment set:html={headFragmentsHtml} />
 
-		{isHome && (
-			<script type="application/ld+json" set:html={safeJsonLd(build7cHomeJsonLd(locale))} />
-		)}
+		<script type="application/ld+json" set:html={safeJsonLd(build7cHomeJsonLd(locale))} />
 		<ClientRouter />
 
 		<script is:inline>
@@ -310,6 +352,9 @@ if (runtime) {
 
 		<!-- 7C Dispatch Article Preview Slide-over Drawer -->
 		<C7DispatchDrawer locale={locale} />
+
+		<!-- 7C Consent Mode v2 Banner -->
+		<C7ConsentBanner locale={locale} />
 
 		<!-- 7C Theme Controller (ClientRouter Lifecycle & Persistence) -->
 		<script src="../scripts/7c-theme.ts"></script>

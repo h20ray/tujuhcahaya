@@ -12,7 +12,8 @@
  *
  * Note: Zero arrow icons utilized in UI to avoid generic AI-slop visual tropes.
  */
-import { type Locale, DEFAULT_LOCALE, get7cLocalizedPath, use7cTranslation } from "../../i18n/utils";
+import { type Locale, DEFAULT_LOCALE, use7cTranslation } from "../../i18n/utils";
+import { get7cAlternatePath } from "../../lib/7c-seo";
 
 interface Props {
 	locale?: Locale;
@@ -22,8 +23,8 @@ const { locale = DEFAULT_LOCALE } = Astro.props;
 const { t } = use7cTranslation(locale);
 const isEn = locale === "en";
 const prefix = isEn ? "/en" : "";
-const idPath = get7cLocalizedPath(Astro.url.pathname, "id");
-const enPath = get7cLocalizedPath(Astro.url.pathname, "en");
+const idPath = get7cAlternatePath(Astro.url.pathname, "id") ?? "/";
+const enPath = get7cAlternatePath(Astro.url.pathname, "en") ?? "/en";
 import "./C7CommandPalette.css";
 ---
 
@@ -53,6 +54,7 @@ import "./C7CommandPalette.css";
           class="c7-cp-input"
           data-cp-input
           placeholder={t.palette.placeholder}
+          aria-label={t.palette.placeholder}
           autocomplete="off"
           autocorrect="off"
           spellcheck="false"

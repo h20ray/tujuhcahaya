@@ -10,13 +10,9 @@
  * - Flags thin content / placeholder text
  */
 
-export interface EditorialAuditResult {
-	valid: boolean;
-	score: number; // 0 to 100
-	errors: string[];
-	warnings: string[];
-	suggestions: string[];
-}
+export interface FeaturedImageHistoryEntry { url: string; publishedAt?: string | Date | null; slug?: string; }
+export interface EditorialAuditOptions { featuredImageUrl?: string | null; recentFeaturedImages?: Array<string | FeaturedImageHistoryEntry> | Set<string>; currentSlug?: string; now?: Date; }
+export interface EditorialAuditResult { valid: boolean; score: number; errors: string[]; warnings: string[]; suggestions: string[]; }
 
 const BANNED_AI_CLICHES: Array<{ pattern: RegExp; message: string }> = [
 	{
@@ -114,6 +110,45 @@ const SOURCE_ATTRIBUTION_REGEX = /(menurut|dikutip dari|laporan|dilansir dari|ri
 
 const BANNED_TAGS = ["mojok", "malesbanget", "mbdc", "detik", "kompas", "kumparan", "tribun"];
 
+const BANNED_IMAGE_PATTERNS = /rewrite-this-title|placeholder/i;
+const IMAGE_REUSE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Validate featured image URL against placeholder patterns and 30-day reuse history.
+ */
+export function validate7cFeaturedImage(
+	featuredImageUrl: string | null | undefined,
+	recentFeaturedImages?: Array<string | FeaturedImageHistoryEntry> | Set<string>,
+	options?: { currentSlug?: string; now?: Date },
+): string[] {
+	const url = typeof featuredImageUrl === "string" ? featuredImageUrl.trim() : "";
+	if (!url) return [];
+	const errors: string[] = [];
+
+	if (BANNED_IMAGE_PATTERNS.test(url)) {
+		errors.push(`URL featured image mengandung kata terlarang ("rewrite-this-title" atau "placeholder"): "${url}". Ganti dengan gambar artikel yang valid sebelum publish.`);
+	}
+
+	if (recentFeaturedImages) {
+		const normalizedUrl = url.toLowerCase();
+		const cutoffMs = (options?.now ?? new Date()).getTime() - IMAGE_REUSE_WINDOW_MS;
+		for (const rawEntry of recentFeaturedImages) {
+			const entry = typeof rawEntry === "string" ? { url: rawEntry } : rawEntry;
+			if (options?.currentSlug && entry.slug === options.currentSlug) continue;
+			if (entry.publishedAt != null) {
+				const ts = new Date(entry.publishedAt).getTime();
+				if (!Number.isNaN(ts) && ts < cutoffMs) continue;
+			}
+			if (entry.url.trim().toLowerCase() === normalizedUrl) {
+				errors.push(`Featured image "${url}" sudah dipakai artikel lain dalam 30 hari terakhir. Gunakan visual baru biar pembaca tidak melihat thumbnail yang sama berulang-ulang.`);
+				break;
+			}
+		}
+	}
+
+	return errors;
+}
+
 /**
  * Audit an article's title, body prose, excerpt, and tags
  */
@@ -122,6 +157,7 @@ export function validate7cEditorial(
 	bodyText: string = "",
 	excerpt?: string,
 	tags: string[] = [],
+	options?: EditorialAuditOptions,
 ): EditorialAuditResult {
 	const errors: string[] = [];
 	const warnings: string[] = [];
@@ -137,6 +173,10 @@ export function validate7cEditorial(
 	if (title.length < 15) {
 		warnings.push("Judul terlalu pendek. Buat judul yang informatif dan memiliki sudut pandang tajam.");
 		score -= 5;
+	}
+
+	if (title.length > 60) {
+		warnings.push(`Judul melewati 60 karakter (${title.length} karakter) — di hasil pencarian Google rawan kepotong. Isi kolom SEO title biar tetap tajam dan pas di SERP.`);
 	}
 
 	if (title.length > 105) {
@@ -336,11 +376,14 @@ export function validate7cEditorial(
 		}
 	}
 
-	return {
-		valid: errors.length === 0,
-		score: Math.max(0, score),
-		errors,
-		warnings,
-		suggestions,
-	};
+	// 9. Featured Image Placeholder & 30-Day Reuse Guard
+	if (options?.featuredImageUrl) {
+		const imageErrors = validate7cFeaturedImage(options.featuredImageUrl, options.recentFeaturedImages, options);
+		if (imageErrors.length > 0) {
+			errors.push(...imageErrors);
+			score -= 25 * imageErrors.length;
+		}
+	}
+
+	return { valid: errors.length === 0, score: Math.max(0, score), errors, warnings, suggestions };
 }
