@@ -23,22 +23,32 @@ export function build7cBreadcrumbsJsonLd(items: Array<{ name: string; url: strin
 }
 
 /**
- * Generate Schema.org NewsArticle JSON-LD
+ * Generate Schema.org NewsArticle JSON-LD optimized for Google Search, News & Discover
  */
 export function build7cArticleJsonLd(params: {
 	title: string;
 	description?: string | null;
 	url: string;
 	imageUrl?: string | null;
+	imageWidth?: number | null;
+	imageHeight?: number | null;
 	datePublished?: string | null;
 	dateModified?: string | null;
 	authorName: string;
 	authorUrl?: string | null;
 	authorRole?: string | null;
 	category?: string | null;
+	tags?: string[] | null;
+	wordCount?: number | null;
+	locale?: string | null;
 }) {
 	const canonicalUrl = resolve7cCanonicalUrl(params.url);
 	const image = params.imageUrl || new URL(C7_DEFAULT_FEATURED_IMAGE, C7_CANONICAL_ORIGIN).href;
+	const inLanguage = params.locale === "en" ? "en-US" : "id-ID";
+	const keywords =
+		Array.isArray(params.tags) && params.tags.length > 0
+			? params.tags.filter(Boolean).join(", ")
+			: undefined;
 
 	return {
 		"@context": "https://schema.org",
@@ -47,9 +57,22 @@ export function build7cArticleJsonLd(params: {
 			"@type": "WebPage",
 			"@id": canonicalUrl,
 		},
+		"url": canonicalUrl,
+		"inLanguage": inLanguage,
+		"isAccessibleForFree": true,
+		"isPartOf": {
+			"@id": `${C7_CANONICAL_ORIGIN}/#website`,
+		},
 		"headline": params.title,
 		"description": params.description || undefined,
-		"image": [image],
+		"image": [
+			{
+				"@type": "ImageObject",
+				"url": image,
+				...(params.imageWidth ? { "width": params.imageWidth } : {}),
+				...(params.imageHeight ? { "height": params.imageHeight } : {}),
+			},
+		],
 		"datePublished": params.datePublished ? new Date(params.datePublished).toISOString() : undefined,
 		"dateModified": params.dateModified
 			? new Date(params.dateModified).toISOString()
@@ -57,6 +80,8 @@ export function build7cArticleJsonLd(params: {
 			? new Date(params.datePublished).toISOString()
 			: undefined,
 		"articleSection": params.category || undefined,
+		"keywords": keywords,
+		"wordCount": params.wordCount && params.wordCount > 0 ? params.wordCount : undefined,
 		"author": {
 			"@type": "Person",
 			"name": params.authorName,
@@ -122,6 +147,9 @@ export function build7cHomeJsonLd(locale: string = "id") {
 	const siteDescription = isEn
 		? "Independent digital news publication providing in-depth journalism, critical analysis, and fresh perspectives across gaming, technology, music, and pop culture."
 		: "Media warta independen menyajikan liputan mendalam, perspektif segar kultur digital, game, teknologi, musik, serta ulasan kritis tanpa kompromi.";
+	const searchTarget = isEn
+		? `${C7_CANONICAL_ORIGIN}/en/search?q={search_term_string}`
+		: `${C7_CANONICAL_ORIGIN}/cari?q={search_term_string}`;
 
 	return [
 		{
@@ -136,6 +164,11 @@ export function build7cHomeJsonLd(locale: string = "id") {
 				"@id": `${C7_CANONICAL_ORIGIN}/#organization`,
 			},
 			"inLanguage": ["id-ID", "en-US"],
+			"potentialAction": {
+				"@type": "SearchAction",
+				"target": searchTarget,
+				"query-input": "required name=search_term_string",
+			},
 		},
 		{
 			"@context": "https://schema.org",

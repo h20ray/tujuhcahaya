@@ -19,6 +19,7 @@ export type {
 } from "./7c-cms-types";
 
 export {
+	count7cWords,
 	calc7cReadingTime,
 	format7cDate,
 	format7cCompactDate,

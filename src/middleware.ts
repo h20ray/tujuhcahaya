@@ -32,22 +32,28 @@ function isPublicCacheableHtml(request: Request, url: URL, response: Response): 
 
 
 export const onRequest = defineMiddleware(async (context, next) => {
+	const pathname = context.url.pathname;
+	const isPublicRead = context.request.method === "GET" || context.request.method === "HEAD";
+	const isInternalPath = pathname.startsWith("/_emdash") || pathname.startsWith("/api/");
+
 	if (context.url.hostname === "tujuhcahaya.com") {
+		const targetPath =
+			pathname.length > 1 && !isInternalPath ? pathname.replace(/\/+$/, "") || "/" : pathname;
 		return new Response(null, {
 			status: 301,
 			headers: {
-				Location: `https://www.tujuhcahaya.com${context.url.pathname}${context.url.search}`,
+				Location: `https://www.tujuhcahaya.com${targetPath}${context.url.search}`,
 			},
 		});
 	}
-	if (GONE_PATHS.test(context.url.pathname)) {
+	if (GONE_PATHS.test(pathname)) {
 		return new Response("Gone", {
 			status: 410,
 			headers: { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex" },
 		});
 	}
 	// Near-duplicate posts: 301 straight to the canonical keeper (see src/data/duplicate-redirects.json).
-	const dupPath = context.url.pathname.replace(/^\/(en\/)?/, "").replace(/\/$/, "");
+	const dupPath = pathname.replace(/^\/(en\/)?/, "").replace(/\/+$/, "");
 	let keeper: string | undefined;
 	try {
 		keeper = (duplicateRedirects as Record<string, string>)[decodeURIComponent(dupPath)];
@@ -56,6 +62,16 @@ export const onRequest = defineMiddleware(async (context, next) => {
 		return new Response(null, {
 			status: 301,
 			headers: { Location: `https://www.tujuhcahaya.com/${keeper}` },
+		});
+	}
+	// Canonical trailing-slash normalization: 301 /slug/ -> /slug to prevent GSC URL fragmentation.
+	if (isPublicRead && !isInternalPath && pathname.length > 1 && pathname.endsWith("/")) {
+		const cleanPath = pathname.replace(/\/+$/, "") || "/";
+		return new Response(null, {
+			status: 301,
+			headers: {
+				Location: `${context.url.origin}${cleanPath}${context.url.search}`,
+			},
 		});
 	}
 	const response = await next();

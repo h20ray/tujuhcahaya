@@ -14,6 +14,7 @@ import C7PostCard from "../editorial/C7PostCard.astro";
 import C7PostSidebar from "../editorial/C7PostSidebar.astro";
 import C7AuthorCard from "../editorial/C7AuthorCard.astro";
 import {
+	count7cWords,
 	calc7cReadingTime,
 	format7cDate,
 	resolve7cFeaturedImage,
@@ -61,6 +62,7 @@ const tags: TermLike[] = (entry.data.terms?.tag && entry.data.terms.tag.length >
 	? entry.data.terms.tag
 	: mappedTags;
 const categories: TermLike[] = entry.data.terms?.category ?? [];
+const wordCount = count7cWords(entry.data.content);
 const readingTimeMin = calc7cReadingTime(entry.data.content);
 const formattedDate = format7cDate(entry.data.publishedAt, locale);
 const heroImage = resolve7cFeaturedImage(entry.data.featured_image, entry.data.title);
@@ -85,12 +87,17 @@ const articleJsonLd = isPost ? build7cArticleJsonLd({
 	description: seo.description,
 	url: Astro.url.pathname,
 	imageUrl: ogImage,
+	imageWidth: entry.data.featured_image?.width ?? 1200,
+	imageHeight: entry.data.featured_image?.height ?? 675,
 	datePublished: entry.data.publishedAt,
 	dateModified: entry.data.updatedAt || entry.data.publishedAt,
 	authorName: authorName,
 	authorUrl: authorProfile.archiveUrl,
 	authorRole: authorProfile.role,
 	category: categories[0]?.label,
+	tags: tags.map((tag) => tag.label),
+	wordCount,
+	locale,
 }) : null;
 ---
 
@@ -108,10 +115,10 @@ const articleJsonLd = isPost ? build7cArticleJsonLd({
 	} : undefined}
 	content={{ collection, id: entry.data.id, slug }}
 >
-	<!-- Structured Data: Breadcrumbs & NewsArticle -->
-	<script type="application/ld+json" set:html={safeJsonLd(breadcrumbsJsonLd)} />
+	<!-- Structured Data: Breadcrumbs & NewsArticle (rendered inside <head>) -->
+	<script slot="head" type="application/ld+json" set:html={safeJsonLd(breadcrumbsJsonLd)} />
 	{articleJsonLd && (
-		<script type="application/ld+json" set:html={safeJsonLd(articleJsonLd)} />
+		<script slot="head" type="application/ld+json" set:html={safeJsonLd(articleJsonLd)} />
 	)}
 
 	<div id="reading-progress-bar" aria-hidden="true"></div>

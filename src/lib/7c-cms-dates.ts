@@ -5,12 +5,39 @@
 import type { Locale } from "../i18n/utils";
 
 /**
+ * Extract accurate word count from Portable Text blocks or plain text
+ */
+export function count7cWords(content: unknown): number {
+	if (!content) return 0;
+	if (typeof content === "string") {
+		const trimmed = content.trim();
+		return trimmed ? trimmed.split(/\s+/).length : 0;
+	}
+	if (Array.isArray(content)) {
+		let words = 0;
+		for (const block of content) {
+			if (block && typeof block === "object" && Array.isArray((block as { children?: unknown[] }).children)) {
+				for (const child of (block as { children: Array<{ text?: unknown }> }).children) {
+					if (typeof child?.text === "string") {
+						const trimmed = child.text.trim();
+						if (trimmed) words += trimmed.split(/\s+/).length;
+					}
+				}
+			}
+		}
+		if (words > 0) return words;
+	}
+	const fallback = JSON.stringify(content).trim();
+	return fallback ? fallback.split(/\s+/).length : 0;
+}
+
+/**
  * Calculate estimated reading time in minutes from Portable Text content
  */
 export function calc7cReadingTime(content: unknown): number {
-	if (!content) return 1;
-	const contentWords = JSON.stringify(content).split(/\s+/).length;
-	return Math.max(1, Math.round(contentWords / 200));
+	const words = count7cWords(content);
+	if (words <= 0) return 1;
+	return Math.max(1, Math.round(words / 200));
 }
 
 /**

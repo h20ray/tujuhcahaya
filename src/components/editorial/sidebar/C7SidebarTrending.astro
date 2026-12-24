@@ -14,7 +14,7 @@ interface Props {
 const { currentSlug, locale = DEFAULT_LOCALE } = Astro.props;
 const { t } = use7cTranslation(locale);
 
-const { posts: sidebarPosts } = await get7cSidebarPosts(currentSlug, 5, locale);
+const { posts: sidebarPosts } = await get7cSidebarPosts(currentSlug, 8, locale);
 ---
 
 {sidebarPosts.length > 0 && (
@@ -24,7 +24,7 @@ const { posts: sidebarPosts } = await get7cSidebarPosts(currentSlug, 5, locale);
 				<span class="c7-header-dot" aria-hidden="true"></span>
 				<h3 class="c7-sidebar-title">{t.sidebar.trending_title}</h3>
 			</div>
-			<span class="c7-sidebar-badge">TOP 5</span>
+			<span class="c7-sidebar-badge">TOP 8</span>
 		</div>
 
 		<ol class="c7-ranked-list">

@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { build7cMetaDescription } from "../src/lib/7c-seo-meta.ts";
+import { build7cMetaDescription, build7cPageTitle } from "../src/lib/7c-seo-meta.ts";
+import { count7cWords, calc7cReadingTime } from "../src/lib/7c-cms-dates.ts";
 
 describe("build7cMetaDescription", () => {
 	it("returns short text unchanged after whitespace normalization", () => {
@@ -55,5 +56,44 @@ describe("build7cMetaDescription", () => {
 		assert.ok(result.endsWith("…"));
 		assert.ok(result.length <= 150);
 		assert.ok(result.length > 80);
+	});
+});
+
+describe("build7cPageTitle", () => {
+	it("appends brand suffix when combined length fits within 60 chars", () => {
+		assert.equal(
+			build7cPageTitle("Review Nothing Phone 5a", "Tujuhcahaya", 60),
+			"Review Nothing Phone 5a — Tujuhcahaya",
+		);
+	});
+
+	it("strips upstream | Tujuhcahaya suffix when it would overflow 60 chars", () => {
+		const raw = "Kulit gatal saat musim hujan: 4 penyakit yang patut diwaspadai | Tujuhcahaya";
+		const res = build7cPageTitle(raw, "Tujuhcahaya", 60);
+		assert.equal(res, "Kulit gatal saat musim hujan: 4 penyakit yang patut diwaspadai");
+		assert.equal(res.includes("| Tujuhcahaya"), false);
+	});
+
+	it("preserves homepage brand-prefixed titles", () => {
+		const home = "Tujuhcahaya — Media Independen Game, Teknologi & Musik";
+		assert.equal(build7cPageTitle(home, "Tujuhcahaya", 60), home);
+	});
+});
+
+describe("count7cWords & calc7cReadingTime", () => {
+	it("counts words accurately from Portable Text blocks", () => {
+		const blocks = [
+			{ _type: "block", children: [{ text: "Satu dua tiga empat lima" }] },
+			{ _type: "block", children: [{ text: "enam tujuh delapan sembilan sepuluh" }] },
+		];
+		assert.equal(count7cWords(blocks), 10);
+		assert.equal(calc7cReadingTime(blocks), 1);
+	});
+
+	it("calculates multi-minute reading time for longer articles", () => {
+		const text = Array.from({ length: 600 }, (_, i) => `kata${i}`).join(" ");
+		const blocks = [{ _type: "block", children: [{ text }] }];
+		assert.equal(count7cWords(blocks), 600);
+		assert.equal(calc7cReadingTime(blocks), 3);
 	});
 });

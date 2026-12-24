@@ -63,17 +63,8 @@ if (Astro.cache?.enabled) {
 const { siteTitle, siteTagline } = resolveStarterSiteIdentity(
 	settingsResult.data,
 );
-const titleIncludesSiteName =
-	title === siteTitle ||
-	title.startsWith(`${siteTitle} — `) ||
-	title.startsWith(`${siteTitle} | `) ||
-	title.endsWith(` | ${siteTitle}`) ||
-	title.endsWith(` — ${siteTitle}`);
-const titleSuffix = ` — ${siteTitle}`;
-const fullTitle =
-	!titleIncludesSiteName && title.length + titleSuffix.length <= 60
-		? `${title}${titleSuffix}`
-		: title;
+import { build7cPageTitle } from "../lib/7c-seo-meta";
+const fullTitle = build7cPageTitle(title, siteTitle, 60);
 const pageDescription = description ?? siteTagline;
 const menu = menuResult.data;
 
@@ -243,6 +234,7 @@ if (runtime) {
 		<Fragment set:html={headFragmentsHtml} />
 
 		<script type="application/ld+json" set:html={safeJsonLd(build7cHomeJsonLd(locale))} />
+		<slot name="head" />
 		<ClientRouter />
 
 		<script is:inline>

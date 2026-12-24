@@ -123,32 +123,78 @@ ${itemsXml}
 	}
 }
 
+function toIsoSafe(value: string | null | undefined): string | null {
+	if (!value) return null;
+	const d = new Date(value);
+	return isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+function getRangeLastmod(db: sqlite3.DatabaseSync, offset: number, limit: number): string | null {
+	const row = db.prepare(`
+		SELECT MAX(COALESCE(updated_at, published_at)) AS lm
+		FROM (
+			SELECT updated_at, published_at
+			FROM ec_posts
+			WHERE status = 'published' AND published_at IS NOT NULL AND (locale = 'id' OR locale IS NULL)
+			ORDER BY published_at DESC
+			LIMIT ? OFFSET ?
+		);
+	`).get(limit, offset) as { lm?: string | null } | undefined;
+	return toIsoSafe(row?.lm);
+}
+
 /**
- * Generate Master Sitemap Index XML referencing chunked sub-sitemaps
+ * Generate Master Sitemap Index XML referencing chunked sub-sitemaps with real DB lastmod dates
  */
 export function generate7cSitemapIndex(siteUrl: string = "https://www.tujuhcahaya.com"): string {
+	const db = getDb();
 	const base = siteUrl.replace(/\/$/, "");
-	const nowIso = new Date().toISOString();
 
-	return `<?xml version="1.0" encoding="UTF-8"?>
+	try {
+		const latestPostRow = db.prepare(`
+			SELECT MAX(COALESCE(updated_at, published_at)) AS lm
+			FROM ec_posts
+			WHERE status = 'published' AND published_at IS NOT NULL AND (locale = 'id' OR locale IS NULL);
+		`).get() as { lm?: string | null } | undefined;
+		const latestPostIso = toIsoSafe(latestPostRow?.lm);
+
+		const latestPageRow = db.prepare(`
+			SELECT MAX(COALESCE(updated_at, published_at)) AS lm
+			FROM ec_pages
+			WHERE status = 'published';
+		`).get() as { lm?: string | null } | undefined;
+		const latestPageIso = toIsoSafe(latestPageRow?.lm) || latestPostIso;
+
+		const recentIso = getRangeLastmod(db, 0, 500) || latestPostIso;
+		const chunk1Iso = getRangeLastmod(db, 500, 10000);
+		const chunk2Iso = getRangeLastmod(db, 10500, 20000);
+
+		const entries: Array<{ loc: string; lastmod: string | null }> = [
+			{ loc: `${base}/sitemap-posts-recent.xml`, lastmod: recentIso },
+			{ loc: `${base}/sitemap-pages.xml`, lastmod: latestPageIso },
+			{ loc: `${base}/sitemap-taxonomies.xml`, lastmod: latestPostIso },
+		];
+		if (chunk1Iso) {
+			entries.push({ loc: `${base}/sitemap-posts-1.xml`, lastmod: chunk1Iso });
+		}
+		if (chunk2Iso) {
+			entries.push({ loc: `${base}/sitemap-posts-2.xml`, lastmod: chunk2Iso });
+		}
+
+		const sitemapsXml = entries
+			.map((e) => {
+				const lmTag = e.lastmod ? `\n    <lastmod>${e.lastmod}</lastmod>` : "";
+				return `  <sitemap>\n    <loc>${escapeXml(e.loc)}</loc>${lmTag}\n  </sitemap>`;
+			})
+			.join("\n");
+
+		return `<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <sitemap>
-    <loc>${base}/sitemap-pages.xml</loc>
-    <lastmod>${nowIso}</lastmod>
-  </sitemap>
-  <sitemap>
-    <loc>${base}/sitemap-taxonomies.xml</loc>
-    <lastmod>${nowIso}</lastmod>
-  </sitemap>
-  <sitemap>
-    <loc>${base}/sitemap-posts-1.xml</loc>
-    <lastmod>${nowIso}</lastmod>
-  </sitemap>
-  <sitemap>
-    <loc>${base}/sitemap-posts-2.xml</loc>
-    <lastmod>${nowIso}</lastmod>
-  </sitemap>
+${sitemapsXml}
 </sitemapindex>`;
+	} finally {
+		db.close();
+	}
 }
 
 /**
@@ -157,19 +203,25 @@ export function generate7cSitemapIndex(siteUrl: string = "https://www.tujuhcahay
 export function generate7cPagesSitemap(siteUrl: string = "https://www.tujuhcahaya.com"): string {
 	const db = getDb();
 	const base = siteUrl.replace(/\/$/, "");
-	const nowIso = new Date().toISOString();
 
 	try {
-		const staticRoutes = [
-			{ path: "/", priority: "1.0", changefreq: "hourly" },
-			{ path: "/posts", priority: "0.9", changefreq: "hourly" },
-			{ path: "/live", priority: "0.9", changefreq: "hourly" },
-			{ path: "/kirim-tulisan", priority: "0.8", changefreq: "monthly" },
+		const latestPostRow = db.prepare(`
+			SELECT MAX(COALESCE(updated_at, published_at)) AS lm
+			FROM ec_posts
+			WHERE status = 'published' AND published_at IS NOT NULL AND (locale = 'id' OR locale IS NULL);
+		`).get() as { lm?: string | null } | undefined;
+		const latestPostIso = toIsoSafe(latestPostRow?.lm);
+
+		const staticRoutes: Array<{ path: string; lastmod: string | null }> = [
+			{ path: "/", lastmod: latestPostIso },
+			{ path: "/posts", lastmod: latestPostIso },
+			{ path: "/live", lastmod: latestPostIso },
+			{ path: "/kirim-tulisan", lastmod: null },
 		];
 
 		// Exclude internal/stale slugs, group by slug for unique URLs
 		const pages = db.prepare(`
-			SELECT slug, MAX(updated_at) AS updated_at
+			SELECT slug, MAX(COALESCE(updated_at, published_at)) AS updated_at
 			FROM ec_pages
 			WHERE status = 'published'
 			  AND slug NOT IN ('shop', 'cart', 'checkout', 'my-account', 'tujuhcahaya', 'homepage', 'about', 'live')
@@ -177,21 +229,15 @@ export function generate7cPagesSitemap(siteUrl: string = "https://www.tujuhcahay
 			ORDER BY slug ASC;
 		`).all() as Array<{ slug: string; updated_at: string | null }>;
 
-		const urls = staticRoutes.map((r) => `  <url>
-    <loc>${base}${r.path}</loc>
-    <lastmod>${nowIso}</lastmod>
-    <changefreq>${r.changefreq}</changefreq>
-    <priority>${r.priority}</priority>
-  </url>`);
+		const urls = staticRoutes.map((r) => {
+			const lmTag = r.lastmod ? `\n    <lastmod>${r.lastmod}</lastmod>` : "";
+			return `  <url>\n    <loc>${escapeXml(`${base}${r.path}`)}</loc>${lmTag}\n  </url>`;
+		});
 
 		for (const p of pages) {
-			const lastmod = p.updated_at ? new Date(p.updated_at).toISOString() : nowIso;
-			urls.push(`  <url>
-    <loc>${base}/${p.slug}</loc>
-    <lastmod>${lastmod}</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
-  </url>`);
+			const lastmod = toIsoSafe(p.updated_at);
+			const lmTag = lastmod ? `\n    <lastmod>${lastmod}</lastmod>` : "";
+			urls.push(`  <url>\n    <loc>${escapeXml(`${base}/${p.slug}`)}</loc>${lmTag}\n  </url>`);
 		}
 
 		return `<?xml version="1.0" encoding="UTF-8"?>
@@ -204,28 +250,28 @@ ${urls.join("\n")}
 }
 
 /**
- * Generate Sitemap for Taxonomies (Categories and Tags)
+ * Generate Sitemap for Taxonomies (Categories with at least 1 published post and real lastmod)
  */
 export function generate7cTaxonomiesSitemap(siteUrl: string = "https://www.tujuhcahaya.com"): string {
 	const db = getDb();
 	const base = siteUrl.replace(/\/$/, "");
-	const nowIso = new Date().toISOString();
 
 	try {
 		const categories = db.prepare(`
-			SELECT slug FROM taxonomies WHERE name = 'category' AND locale = 'id' ORDER BY slug ASC;
-		`).all() as Array<{ slug: string }>;
+			SELECT t.slug, MAX(COALESCE(p.updated_at, p.published_at)) AS lastmod
+			FROM taxonomies t
+			JOIN content_taxonomies ct ON ct.taxonomy_id = t.id AND ct.collection = 'posts'
+			JOIN ec_posts p ON p.id = ct.entry_id AND p.status = 'published' AND p.published_at IS NOT NULL
+			WHERE t.name = 'category' AND t.locale = 'id'
+			GROUP BY t.slug
+			ORDER BY t.slug ASC;
+		`).all() as Array<{ slug: string; lastmod: string | null }>;
 
-		const urls: string[] = [];
-
-		for (const c of categories) {
-			urls.push(`  <url>
-    <loc>${base}/category/${c.slug}</loc>
-    <lastmod>${nowIso}</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>`);
-		}
+		const urls = categories.map((c) => {
+			const lm = toIsoSafe(c.lastmod);
+			const lmTag = lm ? `\n    <lastmod>${lm}</lastmod>` : "";
+			return `  <url>\n    <loc>${escapeXml(`${base}/category/${c.slug}`)}</loc>${lmTag}\n  </url>`;
+		});
 
 		return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -237,7 +283,7 @@ ${urls.join("\n")}
 }
 
 /**
- * Generate Chunked Posts Sitemap (e.g. 1-10000, 10001+)
+ * Generate Chunked Posts Sitemap (no deprecated changefreq/priority bloat)
  */
 export function generate7cPostsSitemap(
 	siteUrl: string = "https://www.tujuhcahaya.com",
@@ -251,21 +297,17 @@ export function generate7cPostsSitemap(
 		const posts = db.prepare(`
 			SELECT slug, published_at, updated_at
 			FROM ec_posts
-			WHERE status = 'published' AND published_at IS NOT NULL
+			WHERE status = 'published'
+			  AND published_at IS NOT NULL
+			  AND (locale = 'id' OR locale IS NULL)
 			ORDER BY published_at DESC
 			LIMIT ? OFFSET ?;
 		`).all(limit, offset) as Array<{ slug: string; published_at: string; updated_at: string | null }>;
 
 		const urls = posts.filter((p) => !DUPLICATE_SLUGS.has(p.slug)).map((p) => {
-			const lastmod = p.updated_at
-				? new Date(p.updated_at).toISOString()
-				: new Date(p.published_at).toISOString();
-			return `  <url>
-    <loc>${base}/${p.slug}</loc>
-    <lastmod>${lastmod}</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>`;
+			const lastmod = toIsoSafe(p.updated_at) || toIsoSafe(p.published_at);
+			const lmTag = lastmod ? `\n    <lastmod>${lastmod}</lastmod>` : "";
+			return `  <url>\n    <loc>${escapeXml(`${base}/${p.slug}`)}</loc>${lmTag}\n  </url>`;
 		});
 
 		return `<?xml version="1.0" encoding="UTF-8"?>
@@ -277,14 +319,12 @@ ${urls.join("\n")}
 	}
 }
 
-
 /**
- * Generate Google News XML Sitemap for fresh news articles
+ * Generate Google News XML Sitemap for fresh news articles (last 48 hours)
  */
 export function generate7cGoogleNewsSitemap(siteUrl: string = "https://www.tujuhcahaya.com"): string {
 	const db = getDb();
 	const base = siteUrl.replace(/\/$/, "");
-	// Google News Sitemap specification limits entries to articles published within the last 48 hours
 	const cutoffIso = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
 
 	try {
@@ -293,6 +333,7 @@ export function generate7cGoogleNewsSitemap(siteUrl: string = "https://www.tujuh
 			FROM ec_posts
 			WHERE status = 'published'
 			  AND published_at IS NOT NULL
+			  AND (locale = 'id' OR locale IS NULL)
 			  AND published_at >= ?
 			ORDER BY published_at DESC
 			LIMIT 1000;
@@ -303,9 +344,10 @@ export function generate7cGoogleNewsSitemap(siteUrl: string = "https://www.tujuh
 		}>;
 
 		const itemsXml = posts
+			.filter((p) => !DUPLICATE_SLUGS.has(p.slug))
 			.map((p) => {
-				const postUrl = `${base}/${p.slug}`;
-				const pubDate = new Date(p.published_at).toISOString();
+				const postUrl = escapeXml(`${base}/${p.slug}`);
+				const pubDate = toIsoSafe(p.published_at) || cutoffIso;
 				return `  <url>
     <loc>${postUrl}</loc>
     <news:news>

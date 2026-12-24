@@ -31,3 +31,32 @@ export function build7cMetaDescription(text: string, max = 150): string {
 	const base = lastSpace > 0 ? wordSlice.slice(0, lastSpace) : wordSlice;
 	return `${base.replace(/[,;:\s]+$/, "")}…`;
 }
+
+/**
+ * Build a clean SERP-friendly <title> that prevents suffix overflow past `max` chars.
+ * Strips any upstream ` | SiteTitle` or ` — SiteTitle` suffix before deciding whether
+ * to append ` — ${siteTitle}`.
+ */
+export function build7cPageTitle(rawTitle: string, siteTitle: string, max = 60): string {
+	const cleaned = (rawTitle ?? "").replace(/\s+/g, " ").trim();
+	const brand = (siteTitle ?? "").trim();
+	if (!cleaned) return brand;
+	if (!brand) return cleaned;
+
+	if (
+		cleaned === brand ||
+		cleaned.startsWith(`${brand} — `) ||
+		cleaned.startsWith(`${brand} | `)
+	) {
+		return cleaned;
+	}
+
+	const escapedBrand = brand.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	const stripped = cleaned
+		.replace(new RegExp(`\\s*[|\\-—–]\\s*${escapedBrand}$`, "i"), "")
+		.trim();
+	const base = stripped || cleaned;
+	const suffix = ` — ${brand}`;
+
+	return base.length + suffix.length <= max ? `${base}${suffix}` : base;
+}
