@@ -16,14 +16,14 @@
     "test": "node --test tests/"
   },
   "dependencies": {
-    "@astrojs/node": "^11.1.5",
-    "@astrojs/react": "^6.0.5",
+    "@astrojs/node": "^11.2.3",
+    "@astrojs/react": "^7.1.11",
     "@aws-sdk/client-s3": "^3.1166.0",
     "@aws-sdk/s3-request-presigner": "^3.1166.0",
     "@tujuhcahaya/live-chat": "file:../plugins/tujuhcahaya-live-chat",
     "@tujuhcahaya/radio-player": "file:../plugins/tujuhcahaya-radio-player",
-    "astro": "^7.3.2",
-    "emdash": "^1.4.0",
+    "astro": "^7.5.5",
+    "emdash": "^1.8.0",
     "google-news-url-decoder": "^1.2.2",
     "react": "19.2.4",
     "react-dom": "19.2.4"

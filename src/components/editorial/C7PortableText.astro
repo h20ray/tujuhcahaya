@@ -78,21 +78,21 @@ const customComponents = {
 {splitBlocks ? (
 	<>
 		<PortableText
-			value={splitBlocks.before}
+			value={splitBlocks.before as PortableTextProps["value"]}
 			components={customComponents as unknown as PortableTextProps["components"]}
-			class={className}
+			{...({ class: className } as Record<string, unknown>)}
 		/>
 		<C7InlineRelated items={inlineRelated} locale={locale} pillar={pillar} />
 		<PortableText
-			value={splitBlocks.after}
+			value={splitBlocks.after as PortableTextProps["value"]}
 			components={customComponents as unknown as PortableTextProps["components"]}
-			class={className}
+			{...({ class: className } as Record<string, unknown>)}
 		/>
 	</>
 ) : (
 	<PortableText
-		value={renderValue}
+		value={renderValue as PortableTextProps["value"]}
 		components={customComponents as unknown as PortableTextProps["components"]}
-		class={className}
+		{...({ class: className } as Record<string, unknown>)}
 	/>
 )}
