@@ -109,6 +109,7 @@
   --color-secondary: var(--7c-sys-secondary);
   --color-bg: var(--7c-sys-surface-container-lowest);
   --color-bg-subtle: var(--7c-sys-surface-container-low);
+  --color-surface: var(--7c-sys-surface-container-high);
   --color-card: var(--7c-sys-surface-container);
   --color-card-subtle: var(--7c-sys-surface-container-high);
   --color-text: var(--7c-sys-on-surface);
@@ -231,6 +232,7 @@
   --color-secondary: var(--7c-sys-secondary);
   --color-bg: var(--7c-sys-surface-container-lowest);
   --color-bg-subtle: var(--7c-sys-surface-container-low);
+  --color-surface: var(--7c-sys-surface-container-high);
   --color-card: var(--7c-sys-surface-container);
   --color-card-subtle: var(--7c-sys-surface-container-high);
   --color-text: var(--7c-sys-on-surface);

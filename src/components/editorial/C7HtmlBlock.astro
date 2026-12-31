@@ -1,0 +1,42 @@
+---
+/**
+ * C7HtmlBlock — Mobile-Safe & Accessible Portable Text HTML Block Wrapper
+ *
+ * Wraps raw <table> elements in horizontal scroll containers, demotes stray <h1>
+ * tags to <h2>, and guarantees lazy-loading & alt fallbacks on inline HTML images
+ * before delegating to EmDash's sanitized HtmlBlock renderer.
+ */
+
+import { HtmlBlock } from "emdash/ui";
+import { enhance7cHtmlBlock } from "../../lib/7c-portable-text";
+
+interface HtmlBlockNode {
+	_type: "htmlBlock";
+	_key: string;
+	html: string;
+	css?: string;
+	js?: string;
+	isolated?: boolean;
+	c7FallbackAlt?: string;
+}
+
+interface Props {
+	node: HtmlBlockNode;
+}
+
+const { node } = Astro.props;
+
+if (!node) {
+	return null;
+}
+
+const enrichedNode =
+	!node.isolated && typeof node.html === "string"
+		? {
+				...node,
+				html: enhance7cHtmlBlock(node.html, node.c7FallbackAlt || "Ilustrasi Tujuhcahaya"),
+			}
+		: node;
+---
+
+<HtmlBlock node={enrichedNode} />

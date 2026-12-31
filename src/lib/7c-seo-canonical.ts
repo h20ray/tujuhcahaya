@@ -1,4 +1,4 @@
-import { C7_CANONICAL_ORIGIN } from "./7c-origin";
+import { C7_CANONICAL_ORIGIN } from "./7c-origin.ts";
 
 /**
  * Resolve strict, absolute canonical URL matching 7C standards

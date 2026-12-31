@@ -2,12 +2,12 @@
 /**
  * C7PortableText — Enhanced Editorial Portable Text Renderer
  *
- * Automatically wires 7C bespoke editorial blocks:
- * - scoreBox -> C7ScoreBox
- * - specTable -> C7SpecTable
- * - pullQuote -> C7PullQuote
- *
- * Ensures seamless fallback to default Portable Text rendering for standard blocks.
+ * Automatically wires 7C bespoke editorial blocks & safeguards:
+ * - C7Block (single-H1 guard + deterministic H2/H3 anchor IDs)
+ * - C7PortableImage (descriptive alt fallback + zero-CLS aspect-ratio guard)
+ * - C7HtmlBlock (mobile table scroll wrapper + lazy images)
+ * - C7ScoreBox / C7SpecTable / C7PullQuote
+ * - Optional mid-article contextual "Baca Juga" (C7InlineRelated) when not in inline edit mode
  */
 
 import { PortableText, type PortableTextProps } from "emdash/ui";
@@ -15,25 +15,84 @@ import C7ScoreBox from "./C7ScoreBox.astro";
 import C7SpecTable from "./C7SpecTable.astro";
 import C7PullQuote from "./C7PullQuote.astro";
 import C7Block from "./C7Block.astro";
+import C7PortableImage from "./C7PortableImage.astro";
+import C7HtmlBlock from "./C7HtmlBlock.astro";
+import C7InlineRelated, { type C7InlineRelatedItem } from "./C7InlineRelated.astro";
+import {
+	annotate7cPortableTextHeadings,
+	split7cPortableTextAtMidpoint,
+} from "../../lib/7c-portable-text";
+import { type Locale, DEFAULT_LOCALE } from "../../i18n/utils";
 
 interface Props {
 	value: unknown;
 	components?: Record<string, unknown>;
 	class?: string;
+	fallbackAlt?: string;
+	inlineRelated?: C7InlineRelatedItem[];
+	locale?: Locale;
+	pillar?: string;
 }
 
-const { value, components = {}, class: className = "" } = Astro.props;
+const {
+	value,
+	components = {},
+	class: className = "",
+	fallbackAlt,
+	inlineRelated = [],
+	locale = DEFAULT_LOCALE,
+	pillar = "berita",
+} = Astro.props;
+
+const isEditTagged =
+	Boolean(value) &&
+	typeof value === "object" &&
+	Object.getOwnPropertySymbols(value as object).length > 0;
+
+const renderValue = isEditTagged
+	? value
+	: annotate7cPortableTextHeadings(value, fallbackAlt).value;
+
+const splitBlocks =
+	!isEditTagged && inlineRelated.length > 0 && Array.isArray(renderValue)
+		? split7cPortableTextAtMidpoint(renderValue, 8)
+		: null;
+
+const userTypeComponents =
+	((components as Record<string, unknown>)?.type as Record<string, unknown>) || {};
 
 const customComponents = {
 	block: C7Block,
+	...components,
 	type: {
+		image: C7PortableImage,
+		htmlBlock: C7HtmlBlock,
 		scoreBox: C7ScoreBox,
 		specTable: C7SpecTable,
 		pullQuote: C7PullQuote,
-		...((components as Record<string, unknown>)?.type as Record<string, unknown> || {}),
+		...userTypeComponents,
 	},
-	...components,
 };
 ---
 
-<PortableText value={value} components={customComponents as unknown as PortableTextProps["components"]} class={className} />
+{splitBlocks ? (
+	<>
+		<PortableText
+			value={splitBlocks.before}
+			components={customComponents as unknown as PortableTextProps["components"]}
+			class={className}
+		/>
+		<C7InlineRelated items={inlineRelated} locale={locale} pillar={pillar} />
+		<PortableText
+			value={splitBlocks.after}
+			components={customComponents as unknown as PortableTextProps["components"]}
+			class={className}
+		/>
+	</>
+) : (
+	<PortableText
+		value={renderValue}
+		components={customComponents as unknown as PortableTextProps["components"]}
+		class={className}
+	/>
+)}

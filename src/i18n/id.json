@@ -71,7 +71,14 @@
     "copied_label": "Disalin!",
     "topics_label": "Topik Terkait:",
     "related_title": "Baca Juga: Liputan Terkait",
-    "aria_breadcrumbs": "Navigasi Jejak Halaman"
+    "aria_breadcrumbs": "Navigasi Jejak Halaman",
+    "updated_on": "Diperbarui",
+    "toc_title": "Daftar Isi",
+    "toc_sections_count": "{count} bagian",
+    "toc_aria": "Daftar isi artikel",
+    "inline_related_kicker": "Baca Juga",
+    "inline_related_aria": "Liputan terkait dalam rubrik yang sama",
+    "view_all_category": "Lihat semua {category}"
   },
   "palette": {
     "placeholder": "Cari liputan, halaman, lagu radio, atau aksi cepat...",
@@ -175,7 +182,9 @@
     "aria_profile": "Profil Penulis",
     "aria_profile_named": "Profil Penulis: {name}",
     "kicker_editorial": "REDAKSI RESMI",
-    "kicker_written_by": "DITULIS OLEH"
+    "kicker_written_by": "DITULIS OLEH",
+    "coverage_beats": "Fokus Liputan",
+    "editorial_standards": "Standar Redaksi"
   },
   "footer": {
     "tagline": "Media house digital independen yang mengeksplorasi jurnalisme investigatif, teknologi, kultur urban, musik, dan dinamika sosial masyarakat modern.",

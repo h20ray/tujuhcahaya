@@ -1,0 +1,276 @@
+---
+/**
+ * C7TableOfContents — MD3X Scannable & Collapsible Article Table of Contents
+ *
+ * Automatically rendered on long articles with >= 3 H2 headings.
+ * Uses native <details>/<summary> for zero-JS accessibility, fast mobile skimming,
+ * and Google jump-to-section anchor sitelinks.
+ */
+
+import type { C7HeadingItem } from "../../lib/7c-portable-text";
+import { type Locale, DEFAULT_LOCALE, use7cTranslation } from "../../i18n/utils";
+
+interface Props {
+	headings: C7HeadingItem[];
+	locale?: Locale;
+	pillar?: string;
+	class?: string;
+}
+
+const {
+	headings = [],
+	locale = DEFAULT_LOCALE,
+	pillar = "berita",
+	class: className = "",
+} = Astro.props;
+
+const h2Count = headings.filter((h) => h.level === 2).length;
+const shouldRender = h2Count >= 3;
+const { t, format } = use7cTranslation(locale);
+
+const pillarVarMap: Record<string, string> = {
+	berita: "var(--7c-pillar-berita)",
+	game: "var(--7c-pillar-game)",
+	tech: "var(--7c-pillar-tech)",
+	gadgets: "var(--7c-pillar-tech)",
+	musik: "var(--7c-pillar-musik)",
+	budaya: "var(--7c-pillar-budaya)",
+	kesehatan: "var(--7c-pillar-kesehatan)",
+	lab: "var(--7c-pillar-lab)",
+};
+
+const normalizedPillar = (pillar || "berita").toLowerCase().trim();
+const accentColor = pillarVarMap[normalizedPillar] || "var(--7c-sys-primary)";
+const sectionsBadge = format(t.editorial.toc_sections_count, { count: h2Count });
+---
+
+{shouldRender && (
+	<nav
+		class={`c7-toc-wrapper ${className}`}
+		aria-label={t.editorial.toc_aria}
+		style={`--c7-toc-accent: ${accentColor};`}
+	>
+		<details class="c7-toc" open>
+			<summary class="c7-toc-summary">
+				<span class="c7-toc-summary-left">
+					<span class="c7-toc-dot" aria-hidden="true"></span>
+					<span class="c7-toc-title">{t.editorial.toc_title}</span>
+					<span class="c7-toc-count">{sectionsBadge}</span>
+				</span>
+				<svg
+					class="c7-toc-chevron"
+					width="16"
+					height="16"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					aria-hidden="true"
+				>
+					<polyline points="6 9 12 15 18 9"></polyline>
+				</svg>
+			</summary>
+
+			<ol class="c7-toc-list">
+				{headings.map((item) => (
+					<li class={`c7-toc-item c7-toc-level-${item.level}`}>
+						<a href={`#${item.id}`} class="c7-toc-link">
+							<span class="c7-toc-bullet" aria-hidden="true"></span>
+							<span class="c7-toc-text">{item.text}</span>
+						</a>
+					</li>
+				))}
+			</ol>
+		</details>
+	</nav>
+)}
+
+<style>
+	.c7-toc-wrapper {
+		margin: 0 0 2.25rem;
+	}
+
+	.c7-toc {
+		background: var(--7c-sys-surface-container-low);
+		border-radius: 18px;
+		box-shadow: var(--7c-sys-elevation-1);
+		overflow: hidden;
+		transition: background-color 0.2s ease, box-shadow 0.2s ease;
+	}
+
+	.c7-toc[open] {
+		background: var(--7c-sys-surface-container-low);
+	}
+
+	.c7-toc-summary {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.95rem 1.25rem;
+		min-height: 48px;
+		cursor: pointer;
+		list-style: none;
+		user-select: none;
+		color: var(--7c-sys-on-surface);
+		transition: background-color 0.15s ease;
+	}
+
+	.c7-toc-summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.c7-toc-summary:hover {
+		background: var(--7c-sys-surface-container-high);
+	}
+
+	.c7-toc-summary:focus-visible {
+		outline: 2px solid var(--7c-sys-primary);
+		outline-offset: -2px;
+		border-radius: 18px;
+	}
+
+	.c7-toc-summary-left {
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
+		flex-wrap: wrap;
+	}
+
+	.c7-toc-dot {
+		width: 7px;
+		height: 7px;
+		border-radius: 9999px;
+		background: var(--c7-toc-accent, var(--7c-sys-primary));
+		flex-shrink: 0;
+	}
+
+	.c7-toc-title {
+		font-family: var(--7c-font-display);
+		font-size: 0.92rem;
+		font-weight: 500;
+		letter-spacing: -0.01em;
+		color: var(--7c-sys-on-surface);
+	}
+
+	.c7-toc-count {
+		font-family: var(--7c-font-mono);
+		font-size: 0.7rem;
+		font-weight: 500;
+		padding: 0.18rem 0.55rem;
+		border-radius: 9999px;
+		background: var(--7c-sys-surface-container-highest);
+		color: var(--7c-sys-on-surface-variant);
+		line-height: 1.2;
+	}
+
+	.c7-toc-chevron {
+		color: var(--7c-sys-on-surface-variant);
+		flex-shrink: 0;
+		transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1);
+	}
+
+	.c7-toc[open] .c7-toc-chevron {
+		transform: rotate(180deg);
+	}
+
+	.c7-toc-list {
+		list-style: none;
+		margin: 0;
+		padding: 0.25rem 0.75rem 0.9rem;
+		border-top: 1px solid var(--7c-sys-outline-faint);
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+	}
+
+	.c7-toc-item {
+		margin: 0;
+		padding: 0;
+	}
+
+	.c7-toc-level-3 {
+		padding-left: 1.15rem;
+	}
+
+	.c7-toc-link {
+		display: flex;
+		align-items: baseline;
+		gap: 0.55rem;
+		padding: 0.48rem 0.65rem;
+		min-height: 40px;
+		border-radius: 10px;
+		color: var(--7c-sys-on-surface-variant);
+		font-family: var(--7c-font-sans);
+		font-size: 0.9rem;
+		font-weight: 400;
+		line-height: 1.45;
+		text-decoration: none;
+		border-left: 2.5px solid transparent;
+		transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+	}
+
+	.c7-toc-level-2 .c7-toc-link {
+		font-weight: 500;
+		color: var(--7c-sys-on-surface);
+	}
+
+	.c7-toc-link:hover {
+		background: var(--7c-sys-surface-container-high);
+		color: var(--7c-sys-on-surface);
+		border-left-color: var(--c7-toc-accent, var(--7c-sys-primary));
+	}
+
+	:global([data-theme="dark"]) .c7-toc-link:hover {
+		color: var(--7c-sys-on-surface);
+	}
+
+	.c7-toc-link:focus-visible {
+		outline: 2px solid var(--7c-sys-primary);
+		outline-offset: 1px;
+	}
+
+	.c7-toc-bullet {
+		width: 4px;
+		height: 4px;
+		border-radius: 9999px;
+		background: var(--7c-sys-outline);
+		flex-shrink: 0;
+		transform: translateY(-2px);
+	}
+
+	.c7-toc-level-2 .c7-toc-bullet {
+		width: 5px;
+		height: 5px;
+		background: var(--c7-toc-accent, var(--7c-sys-primary));
+	}
+
+	.c7-toc-text {
+		flex: 1;
+		min-width: 0;
+	}
+
+	@media (max-width: 640px) {
+		.c7-toc-summary {
+			padding: 0.85rem 1rem;
+		}
+
+		.c7-toc-list {
+			padding: 0.25rem 0.5rem 0.75rem;
+		}
+
+		.c7-toc-link {
+			min-height: 44px;
+			font-size: 0.875rem;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.c7-toc,
+		.c7-toc-summary,
+		.c7-toc-chevron,
+		.c7-toc-link {
+			transition: none;
+		}
+	}
+</style>

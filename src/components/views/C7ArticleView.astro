@@ -2,27 +2,40 @@
 /**
  * C7ArticleView — Unified Article / Static Page Detail View
  *
- * Adheres to 7C Monolith Guard by centralizing the detail template
- * used by both Indonesian and English editions.
+ * Adheres to 7C Monolith Guard (< 350 LOC) by delegating TOC, Portable Text,
+ * Author Card, Related Posts, and Sidebar to modular C7 editorial components.
  */
 
 import { Image } from "emdash/ui";
 import C7PortableText from "../editorial/C7PortableText.astro";
+import C7TableOfContents from "../editorial/C7TableOfContents.astro";
+import C7RelatedPosts from "../editorial/C7RelatedPosts.astro";
+import C7ArticleMetaBar from "../editorial/C7ArticleMetaBar.astro";
 import Base from "../../layouts/Base.astro";
 import C7Badge from "../ui/C7Badge.astro";
-import C7PostCard from "../editorial/C7PostCard.astro";
 import C7PostSidebar from "../editorial/C7PostSidebar.astro";
 import C7AuthorCard from "../editorial/C7AuthorCard.astro";
 import {
 	count7cWords,
 	calc7cReadingTime,
 	format7cDate,
+	format7cCompactDate,
+	is7cSignificantlyUpdated,
 	resolve7cFeaturedImage,
 	resolve7cAuthor,
 } from "../../lib/7c-cms";
 import type { C7PostData } from "../../lib/7c-cms";
+import {
+	extract7cHeadings,
+	extract7cFaqsFromPortableText,
+} from "../../lib/7c-portable-text";
 import { get7cLocalizedPath, type Locale, use7cTranslation } from "../../i18n/utils";
-import { build7cBreadcrumbsJsonLd, build7cArticleJsonLd, safeJsonLd } from "../../lib/7c-seo";
+import {
+	build7cBreadcrumbsJsonLd,
+	build7cArticleJsonLd,
+	build7cFaqJsonLd,
+	safeJsonLd,
+} from "../../lib/7c-seo";
 import "../../styles/7c-article-view.css";
 
 interface Props {
@@ -53,48 +66,83 @@ const isPost = collection === "posts";
 
 const rawTags = (entry.data as any)?.tags;
 const mappedTags: TermLike[] = Array.isArray(rawTags)
-	? rawTags.map((t: string) => ({
-		label: t,
-		slug: t.toLowerCase().trim().replace(/[^a-z0-9\s-]/g, "").replace(/\s+/g, "-")
+	? rawTags.map((tagName: string) => ({
+		label: tagName,
+		slug: tagName.toLowerCase().trim().replace(/[^a-z0-9\s-]/g, "").replace(/\s+/g, "-"),
 	}))
 	: [];
 const tags: TermLike[] = (entry.data.terms?.tag && entry.data.terms.tag.length > 0)
 	? entry.data.terms.tag
 	: mappedTags;
 const categories: TermLike[] = entry.data.terms?.category ?? [];
+const primaryCategory = categories[0] ?? null;
+
 const wordCount = count7cWords(entry.data.content);
 const readingTimeMin = calc7cReadingTime(entry.data.content);
 const formattedDate = format7cDate(entry.data.publishedAt, locale);
+const showUpdatedDate =
+	isPost && is7cSignificantlyUpdated(entry.data.publishedAt, entry.data.updatedAt, 24);
+const formattedUpdatedDate = showUpdatedDate
+	? format7cCompactDate(entry.data.updatedAt, locale)
+	: "";
+const publishedIso = entry.data.publishedAt ? new Date(entry.data.publishedAt).toISOString() : "";
+const updatedIso = entry.data.updatedAt ? new Date(entry.data.updatedAt).toISOString() : "";
+
 const heroImage = resolve7cFeaturedImage(entry.data.featured_image, entry.data.title);
 const ogImage = image || heroImage.url;
 const authorProfile = resolve7cAuthor(((entry.data as unknown) as C7PostData).byline || null, locale);
 const authorName = authorProfile.name;
+
+const headings = isPost ? extract7cHeadings(entry.data.content) : [];
+const extractedFaqs = isPost ? extract7cFaqsFromPortableText(entry.data.content) : [];
+const faqJsonLd = extractedFaqs.length >= 2 ? build7cFaqJsonLd(extractedFaqs) : null;
+
+// Reserve 6 related posts for bottom grid; use posts 7-8 (if available) for non-duplicate mid-article Baca Juga
+const bottomRelatedPosts = relatedPosts.slice(0, 6);
+const inlineRelatedItems = isPost && wordCount >= 300
+	? relatedPosts.slice(6, 8).map((p) => ({
+		slug: p.data?.slug || p.id,
+		title: p.data?.title || "",
+	})).filter((p) => Boolean(p.slug && p.title))
+	: [];
 
 const archiveUrl = `${prefix}/posts`;
 const homeUrl = locale === "en" ? "/en" : "/";
 
 const breadcrumbItems = [
 	{ name: t.nav.home, url: homeUrl },
-	...(categories.length > 0
-		? [{ name: categories[0].label, url: get7cLocalizedPath(`/category/${categories[0].slug}`, locale) }]
+	...(primaryCategory
+		? [{ name: primaryCategory.label, url: get7cLocalizedPath(`/category/${primaryCategory.slug}`, locale) }]
 		: [{ name: t.nav.archive, url: archiveUrl }]),
 	{ name: entry.data.title, url: Astro.url.pathname },
 ];
 const breadcrumbsJsonLd = build7cBreadcrumbsJsonLd(breadcrumbItems);
+
+const heroWidth =
+	typeof entry.data.featured_image?.width === "number" && entry.data.featured_image.width > 0
+		? entry.data.featured_image.width
+		: null;
+const heroHeight =
+	typeof entry.data.featured_image?.height === "number" && entry.data.featured_image.height > 0
+		? entry.data.featured_image.height
+		: null;
 
 const articleJsonLd = isPost ? build7cArticleJsonLd({
 	title: entry.data.title,
 	description: seo.description,
 	url: Astro.url.pathname,
 	imageUrl: ogImage,
-	imageWidth: entry.data.featured_image?.width ?? 1200,
-	imageHeight: entry.data.featured_image?.height ?? 675,
+	imageWidth: heroWidth,
+	imageHeight: heroHeight,
 	datePublished: entry.data.publishedAt,
 	dateModified: entry.data.updatedAt || entry.data.publishedAt,
-	authorName: authorName,
+	authorName,
 	authorUrl: authorProfile.archiveUrl,
 	authorRole: authorProfile.role,
-	category: categories[0]?.label,
+	authorImage: authorProfile.avatarUrl,
+	authorSameAs: authorProfile.sameAs,
+	authorExpertise: authorProfile.expertise,
+	category: primaryCategory?.label,
 	tags: tags.map((tag) => tag.label),
 	wordCount,
 	locale,
@@ -109,199 +157,142 @@ const articleJsonLd = isPost ? build7cArticleJsonLd({
 	robots={seo.robots}
 	image={ogImage}
 	articleMeta={isPost ? {
-		publishedTime: entry.data.publishedAt ? new Date(entry.data.publishedAt).toISOString() : null,
-		modifiedTime: (entry.data.updatedAt || entry.data.publishedAt) ? new Date(entry.data.updatedAt || entry.data.publishedAt).toISOString() : null,
+		publishedTime: publishedIso || null,
+		modifiedTime: (updatedIso || publishedIso) || null,
 		author: authorName,
 	} : undefined}
 	content={{ collection, id: entry.data.id, slug }}
 >
-	<!-- Structured Data: Breadcrumbs & NewsArticle (rendered inside <head>) -->
+	<!-- Structured Data: Breadcrumbs, NewsArticle & FAQPage (rendered inside <head>) -->
 	<script slot="head" type="application/ld+json" set:html={safeJsonLd(breadcrumbsJsonLd)} />
 	{articleJsonLd && (
 		<script slot="head" type="application/ld+json" set:html={safeJsonLd(articleJsonLd)} />
+	)}
+	{faqJsonLd && (
+		<script slot="head" type="application/ld+json" set:html={safeJsonLd(faqJsonLd)} />
 	)}
 
 	<div id="reading-progress-bar" aria-hidden="true"></div>
 
 	<div class="article-container">
 		{isPost ? (
-			<article class="single-article" data-single-post-slug={slug}>
-				<nav class="c7-breadcrumb" aria-label={t.editorial.aria_breadcrumbs}>
-					<a href={homeUrl} class="c7-breadcrumb-link">{t.nav.home}</a>
-					<svg class="c7-breadcrumb-sep" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-						<polyline points="9 18 15 12 9 6"></polyline>
-					</svg>
-					{categories.length > 0 ? (
-						<>
-							<a href={get7cLocalizedPath(`/category/${categories[0].slug}`, locale)} class="c7-breadcrumb-link">{categories[0].label}</a>
-							<svg class="c7-breadcrumb-sep" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-								<polyline points="9 18 15 12 9 6"></polyline>
-							</svg>
-						</>
-					) : (
-						<>
-							<a href={archiveUrl} class="c7-breadcrumb-link">{t.nav.archive}</a>
-							<svg class="c7-breadcrumb-sep" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-								<polyline points="9 18 15 12 9 6"></polyline>
-							</svg>
-						</>
-					)}
-					<span class="c7-breadcrumb-current" aria-current="page">
-						{entry.data.title}
-					</span>
-				</nav>
-
-				{categories.length > 0 && (
-					<div class="c7-article-categories">
-						{categories.map((c) => (
-							<C7Badge label={c.label} pillar={c.slug} href={get7cLocalizedPath(`/category/${c.slug}`, locale)} />
-						))}
-					</div>
-				)}
-
-				<h1 class="article-title" {...entry.edit?.title}>
-					{entry.data.title}
-				</h1>
-
-				<div class="c7-article-meta-bar">
-					<div class="c7-meta-left">
-						{formattedDate && (
-							<div class="c7-meta-item">
-								<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-									<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-									<line x1="16" y1="2" x2="16" y2="6"></line>
-									<line x1="8" y1="2" x2="8" y2="6"></line>
-									<line x1="3" y1="10" x2="21" y2="10"></line>
+			<div class="c7-article-main-col">
+				<article class="single-article" data-single-post-slug={slug}>
+					<nav class="c7-breadcrumb" aria-label={t.editorial.aria_breadcrumbs}>
+						<a href={homeUrl} class="c7-breadcrumb-link">{t.nav.home}</a>
+						<svg class="c7-breadcrumb-sep" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+							<polyline points="9 18 15 12 9 6"></polyline>
+						</svg>
+						{primaryCategory ? (
+							<>
+								<a href={get7cLocalizedPath(`/category/${primaryCategory.slug}`, locale)} class="c7-breadcrumb-link">{primaryCategory.label}</a>
+								<svg class="c7-breadcrumb-sep" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+									<polyline points="9 18 15 12 9 6"></polyline>
 								</svg>
-								<time datetime={entry.data.publishedAt ? new Date(entry.data.publishedAt).toISOString() : ""}>
-									{formattedDate}
-								</time>
-							</div>
+							</>
+						) : (
+							<>
+								<a href={archiveUrl} class="c7-breadcrumb-link">{t.nav.archive}</a>
+								<svg class="c7-breadcrumb-sep" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+									<polyline points="9 18 15 12 9 6"></polyline>
+								</svg>
+							</>
 						)}
-						<div class="c7-meta-item">
-							<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-								<circle cx="12" cy="12" r="10"></circle>
-								<polyline points="12 6 12 12 16 14"></polyline>
-							</svg>
-							<span>{readingTimeMin} {t.editorial.read_time}</span>
-						</div>
-						<div class="c7-meta-item c7-meta-author">
-							<span class="c7-author-dot" aria-hidden="true"></span>
-							<a href={authorProfile.archiveUrl} class="c7-author-header-link">{authorName}</a>
-						</div>
-					</div>
+						<span class="c7-breadcrumb-current" aria-current="page">
+							{entry.data.title}
+						</span>
+					</nav>
 
-					<div class="c7-share-group" aria-label={t.editorial.share_label}>
-						<span class="c7-share-label">{t.editorial.share_label}</span>
-						<button type="button" class="c7-share-btn" id="c7-copy-link-btn" title={t.editorial.copy_label} aria-label={t.editorial.copy_label}>
-							<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-								<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
-								<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
-							</svg>
-							<span id="c7-copy-status">{t.editorial.copy_label}</span>
-						</button>
-						<a
-							href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(entry.data.title)}&url=${encodeURIComponent(Astro.url.href)}`}
-							target="_blank"
-							rel="noopener noreferrer"
-							class="c7-share-btn"
-							title="X"
-							aria-label="X"
-						>
-							<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-								<path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
-							</svg>
-						</a>
-						<a
-							href={`https://api.whatsapp.com/send?text=${encodeURIComponent(entry.data.title + " " + Astro.url.href)}`}
-							target="_blank"
-							rel="noopener noreferrer"
-							class="c7-share-btn"
-							title="WhatsApp"
-							aria-label="WhatsApp"
-						>
-							<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-								<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
-							</svg>
-						</a>
-					</div>
-				</div>
-
-				{entry.data.featured_image ? (
-					<figure class="article-featured-image" {...(entry.edit?.featured_image || {})}>
-						<Image
-							image={entry.data.featured_image}
-							width={1024}
-							height={576}
-							priority
-							class="c7-article-featured-hero"
-						/>
-						{entry.data.featured_image?.alt && (
-							<figcaption>{entry.data.featured_image.alt}</figcaption>
-						)}
-					</figure>
-				) : (
-					<div class={`c7-code-hero-card c7-hero-${categories[0]?.slug || 'berita'}`}>
-						<div class="c7-code-hero-glass">
-							<div class="c7-code-hero-badge">
-								<span class="c7-badge-dot">●</span> TUJUHCAHAYA {(categories[0]?.label || 'BERITA').toUpperCase()}
-							</div>
-							<h2 class="c7-code-hero-title">{entry.data.title}</h2>
-							{entry.data.excerpt && (
-								<p class="c7-code-hero-excerpt">{entry.data.excerpt}</p>
-							)}
-							<div class="c7-code-hero-footer">
-								<span class="c7-brand-mark">● Tujuhcahaya</span>
-								<span class="c7-brand-tagline">Warta Independen Game, Teknologi &amp; Kultur Pop Digital</span>
-							</div>
-						</div>
-					</div>
-				)}
-
-				<div class="article-body c7-prose prose" {...entry.edit?.content}>
-					<C7PortableText value={entry.data.content} />
-				</div>
-
-				{tags.length > 0 && (
-					<div class="c7-article-tags">
-						<span class="c7-tags-label">{t.editorial.topics_label}</span>
-						<div class="c7-tags-list">
-							{tags.map((tag) => (
-								<a href={get7cLocalizedPath(`/tag/${tag.slug}`, locale)} class="c7-tag-pill">
-									#{tag.label}
-								</a>
+					{categories.length > 0 && (
+						<div class="c7-article-categories">
+							{categories.map((c) => (
+								<C7Badge label={c.label} pillar={c.slug} href={get7cLocalizedPath(`/category/${c.slug}`, locale)} />
 							))}
 						</div>
+					)}
+
+					<h1 class="article-title" {...entry.edit?.title}>
+						{entry.data.title}
+					</h1>
+
+					<C7ArticleMetaBar
+						title={entry.data.title}
+						pageUrl={Astro.url.href}
+						publishedIso={publishedIso}
+						formattedDate={formattedDate}
+						showUpdatedDate={showUpdatedDate}
+						updatedIso={updatedIso}
+						formattedUpdatedDate={formattedUpdatedDate}
+						readingTimeMin={readingTimeMin}
+						author={authorProfile}
+						locale={locale}
+					/>
+
+					{entry.data.featured_image ? (
+						<figure class="article-featured-image" {...(entry.edit?.featured_image || {})}>
+							<Image
+								image={entry.data.featured_image}
+								width={heroWidth ?? undefined}
+								height={heroHeight ?? undefined}
+								priority
+								class="c7-article-featured-hero"
+							/>
+							{entry.data.featured_image?.alt && (
+								<figcaption>{entry.data.featured_image.alt}</figcaption>
+							)}
+						</figure>
+					) : (
+						<div class={`c7-code-hero-card c7-hero-${primaryCategory?.slug || 'berita'}`}>
+							<div class="c7-code-hero-glass">
+								<div class="c7-code-hero-badge">
+									<span class="c7-badge-dot">●</span> TUJUHCAHAYA {(primaryCategory?.label || 'BERITA').toUpperCase()}
+								</div>
+								<h2 class="c7-code-hero-title">{entry.data.title}</h2>
+								{entry.data.excerpt && (
+									<p class="c7-code-hero-excerpt">{entry.data.excerpt}</p>
+								)}
+								<div class="c7-code-hero-footer">
+									<span class="c7-brand-mark">● Tujuhcahaya</span>
+									<span class="c7-brand-tagline">{t.topbar.brand_tagline}</span>
+								</div>
+							</div>
+						</div>
+					)}
+
+					<C7TableOfContents headings={headings} locale={locale} pillar={primaryCategory?.slug} />
+
+					<div class="article-body c7-prose prose" {...entry.edit?.content}>
+						<C7PortableText
+							value={entry.data.content}
+							fallbackAlt={entry.data.title}
+							inlineRelated={inlineRelatedItems}
+							locale={locale}
+							pillar={primaryCategory?.slug}
+						/>
 					</div>
-				)}
 
-				<C7AuthorCard author={authorProfile} locale={locale} />
+					{tags.length > 0 && (
+						<div class="c7-article-tags">
+							<span class="c7-tags-label">{t.editorial.topics_label}</span>
+							<div class="c7-tags-list">
+								{tags.map((tag) => (
+									<a href={get7cLocalizedPath(`/tag/${tag.slug}`, locale)} class="c7-tag-pill">
+										#{tag.label}
+									</a>
+								))}
+							</div>
+						</div>
+					)}
 
-				{relatedPosts.length > 0 && (
-					<section class="c7-related-section" aria-label={t.editorial.read_next}>
-						<div class="c7-related-header">
-							<h3 class="c7-related-title">{t.editorial.read_next}</h3>
-						</div>
-						<div class="c7-related-grid">
-							{relatedPosts.map((p) => {
-								const pSlug = p.data?.slug || p.id;
-								const pCat = p.data?.terms?.category?.[0]?.label || t.pillars.berita.title;
-								const pThumb = resolve7cFeaturedImage(p.data?.featured_image, p.data?.title || "Tujuhcahaya").url;
-								return (
-									<C7PostCard
-										title={p.data?.title || ""}
-										slug={pSlug}
-										category={pCat}
-										publishedAt={typeof p.data?.publishedAt === "string" ? p.data.publishedAt : null}
-										thumbnail={pThumb}
-										locale={locale}
-									/>
-								);
-							})}
-						</div>
-					</section>
-				)}
-			</article>
+					<C7AuthorCard author={authorProfile} locale={locale} />
+				</article>
+
+				<C7RelatedPosts
+					posts={bottomRelatedPosts}
+					primaryCategory={primaryCategory}
+					locale={locale}
+				/>
+			</div>
 		) : (
 			<article class="single-page" data-static-slug={slug}>
 				<nav class="c7-breadcrumb" aria-label={t.editorial.aria_breadcrumbs}>
@@ -319,14 +310,14 @@ const articleJsonLd = isPost ? build7cArticleJsonLd({
 				</h1>
 
 				<div class="article-body c7-prose prose" {...entry.edit?.content}>
-					<C7PortableText value={entry.data.content} />
+					<C7PortableText value={entry.data.content} fallbackAlt={entry.data.title} locale={locale} />
 				</div>
 			</article>
 		)}
 
 		<C7PostSidebar
 			currentSlug={slug}
-			categorySlug={categories[0]?.slug}
+			categorySlug={primaryCategory?.slug}
 			tags={tags}
 			locale={locale}
 			isStaticPage={!isPost}
@@ -356,10 +347,8 @@ const articleJsonLd = isPost ? build7cArticleJsonLd({
 					await navigator.clipboard.writeText(window.location.href);
 					const prev = copyStatus.textContent;
 					copyStatus.textContent = copiedLabel;
-					copyBtn.style.color = "var(--7c-sys-primary)";
 					setTimeout(() => {
 						copyStatus.textContent = prev;
-						copyBtn.style.color = "";
 					}, 2000);
 				} catch (err) {
 					console.error("Failed to copy link:", err);

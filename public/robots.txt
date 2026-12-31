@@ -1,9 +1,7 @@
 # Tujuhcahaya Robots Configuration
 # https://www.tujuhcahaya.com
 
-User-agent: Googlebot
-Allow: /
-
+# Unified group (RFC 9309: avoids a separate Googlebot block overriding User-agent: * disallows)
 User-agent: *
 Allow: /
 Disallow: /_emdash/admin/

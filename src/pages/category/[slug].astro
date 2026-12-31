@@ -8,6 +8,7 @@ import C7ArchiveView from "../../components/views/C7ArchiveView.astro";
 import { resolve7cAuthor, format7cCompactDate } from "../../lib/7c-cms";
 import type { C7PostData } from "../../lib/7c-cms";
 import { build7cDispatchPreview } from "../../lib/7c-dispatch";
+import { is7cNoindexCategory } from "../../lib/7c-seo-quality";
 import { use7cTranslation } from "../../i18n/utils";
 
 const locale = "id";
@@ -60,6 +61,8 @@ const formattedPosts = posts.map((post) => {
 		editTitle: post.edit?.title,
 	};
 });
+
+const categoryRobots = is7cNoindexCategory(term.slug) ? "noindex, follow" : undefined;
 ---
 
 <C7ArchiveView
@@ -71,4 +74,5 @@ const formattedPosts = posts.map((post) => {
 	posts={formattedPosts}
 	nextCursor={nextCursor}
 	categoryFilter={term.slug}
+	robots={categoryRobots}
 />

@@ -67,6 +67,7 @@ const archiveUrl = `${prefix}/posts`;
 const basePath = Astro.url.pathname.replace(/\/$/, "") || "/";
 const cursor = Astro.url.searchParams.get("cursor") || undefined;
 const canonicalUrl = cursor ? `${basePath}?cursor=${encodeURIComponent(cursor)}` : basePath;
+const effectiveRobots = robots || (cursor ? "noindex, follow" : undefined);
 const nextUrl = nextCursor ? `${basePath}?cursor=${encodeURIComponent(nextCursor)}` : null;
 
 const breadcrumbItems = [
@@ -77,8 +78,8 @@ const breadcrumbItems = [
 const breadcrumbsJsonLd = build7cBreadcrumbsJsonLd(breadcrumbItems);
 ---
 
-<Base title={pageTitle} description={pageDescription} canonical={canonicalUrl} robots={robots}>
-	<script type="application/ld+json" set:html={safeJsonLd(breadcrumbsJsonLd)} />
+<Base title={pageTitle} description={pageDescription} canonical={canonicalUrl} robots={effectiveRobots}>
+	<script slot="head" type="application/ld+json" set:html={safeJsonLd(breadcrumbsJsonLd)} />
 
 	<div class="dispatch-archive-page">
 		<!-- Accessible Breadcrumb -->

@@ -9,6 +9,7 @@ import { resolveStarterSiteIdentity } from "../utils/site-identity";
 import { resolve7cLegacyUrl } from "../lib/7c-url-guardian";
 import { C7_CANONICAL_ORIGIN } from "../lib/7c-seo";
 import { build7cMetaDescription } from "../lib/7c-seo-meta";
+import { evaluate7cPostIndexability } from "../lib/7c-seo-quality";
 import { get7cRelatedPosts } from "../lib/7c-cms";
 import C7ArticleView from "../components/views/C7ArticleView.astro";
 
@@ -55,9 +56,26 @@ const seo = getSeoMeta(entry, {
 	),
 });
 
+const qualityDecision = isPost
+	? evaluate7cPostIndexability({
+			title: entry.data.title,
+			slug,
+			content: entry.data.content,
+			featuredImage: entry.data.featured_image,
+		})
+	: { indexable: true, sitemapEligible: true };
+
+const effectiveRobots =
+	seo.robots && /noindex/i.test(seo.robots)
+		? seo.robots
+		: !qualityDecision.indexable
+			? "noindex, follow"
+			: seo.robots;
+
 const categories = entry.data.terms?.category ?? [];
+const categorySlugs = categories.map((c: { slug?: string }) => c.slug).filter((s): s is string => Boolean(s));
 const { posts: relatedPosts } = isPost
-	? await get7cRelatedPosts(categories[0]?.slug, slug, 6, "id")
+	? await get7cRelatedPosts(categorySlugs, slug, 8, "id")
 	: { posts: [] };
 ---
 
@@ -72,7 +90,7 @@ const { posts: relatedPosts } = isPost
 		pageTitle: seo.ogTitle,
 		description: seo.description,
 		canonical: seo.canonical,
-		robots: seo.robots,
+		robots: effectiveRobots,
 	}}
 	image={seo.ogImage}
 />

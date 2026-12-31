@@ -3,7 +3,7 @@
  */
 
 import type { Resolved7cImage } from "./7c-cms-types";
-import { C7_CANONICAL_ORIGIN } from "./7c-origin";
+import { C7_CANONICAL_ORIGIN } from "./7c-origin.ts";
 
 export const C7_DEFAULT_FEATURED_IMAGE = "/images/default-featured-image.webp";
 

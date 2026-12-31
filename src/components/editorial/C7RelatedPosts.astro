@@ -1,0 +1,145 @@
+---
+/**
+ * C7RelatedPosts — Bottom-of-Article Related Stories & Category Hub CTA
+ *
+ * Extracted from C7ArticleView to satisfy 7C Monolith Guard (< 300 LOC) and
+ * guarantee accurate category slugs, publication dates, and strong crawl depth.
+ */
+
+import C7PostCard from "./C7PostCard.astro";
+import { resolve7cFeaturedImage } from "../../lib/7c-cms";
+import { type Locale, DEFAULT_LOCALE, use7cTranslation, get7cLocalizedPath } from "../../i18n/utils";
+
+interface CategoryLike {
+	slug: string;
+	label: string;
+}
+
+interface Props {
+	posts: any[];
+	primaryCategory?: CategoryLike | null;
+	locale?: Locale;
+}
+
+const { posts = [], primaryCategory = null, locale = DEFAULT_LOCALE } = Astro.props;
+const { t, format } = use7cTranslation(locale);
+const categoryHubUrl = primaryCategory
+	? get7cLocalizedPath(`/category/${primaryCategory.slug}`, locale)
+	: null;
+---
+
+{posts.length > 0 && (
+	<section class="c7-related-section" aria-labelledby="c7-related-heading">
+		<div class="c7-related-header">
+			<h2 id="c7-related-heading" class="c7-related-title">{t.editorial.read_next}</h2>
+			{primaryCategory && categoryHubUrl && (
+				<a href={categoryHubUrl} class="c7-related-hub-link">
+					<span>{format(t.editorial.view_all_category, { category: primaryCategory.label })}</span>
+					<span aria-hidden="true">&rarr;</span>
+				</a>
+			)}
+		</div>
+
+		<div class="c7-related-grid">
+			{posts.map((p) => {
+				const pSlug = p.data?.slug || p.id;
+				const pCatObj = p.data?.terms?.category?.[0];
+				const pCatLabel = pCatObj?.label || primaryCategory?.label || t.pillars.berita.title;
+				const pCatSlug = pCatObj?.slug || primaryCategory?.slug || "berita";
+				const pThumb = resolve7cFeaturedImage(
+					p.data?.featured_image,
+					p.data?.title || "Tujuhcahaya",
+				).url;
+				const rawDate = p.data?.publishedAt ?? p.data?.published_at ?? null;
+				const pPublishedAt =
+					rawDate instanceof Date || typeof rawDate === "string" ? rawDate : null;
+
+				return (
+					<C7PostCard
+						title={p.data?.title || ""}
+						slug={pSlug}
+						category={pCatLabel}
+						categorySlug={pCatSlug}
+						publishedAt={pPublishedAt}
+						thumbnail={pThumb}
+						locale={locale}
+					/>
+				);
+			})}
+		</div>
+	</section>
+)}
+
+<style>
+	.c7-related-section {
+		margin-top: 4rem;
+		padding-top: 2.5rem;
+		border-top: 1px solid var(--7c-sys-outline-faint);
+	}
+
+	.c7-related-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 0.75rem 1.25rem;
+		margin-bottom: 1.75rem;
+	}
+
+	.c7-related-title {
+		font-family: var(--7c-font-display);
+		font-size: 1.25rem;
+		font-weight: 500;
+		letter-spacing: -0.015em;
+		color: var(--7c-sys-on-surface);
+		margin: 0;
+	}
+
+	.c7-related-hub-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		padding: 0.4rem 0.9rem;
+		min-height: 36px;
+		border-radius: 9999px;
+		background: var(--7c-sys-surface-container-high);
+		color: var(--7c-sys-on-surface);
+		font-family: var(--7c-font-display);
+		font-size: 0.82rem;
+		font-weight: 500;
+		text-decoration: none;
+		transition: background-color 0.15s ease, transform 0.15s ease;
+	}
+
+	.c7-related-hub-link:hover {
+		background: var(--7c-sys-surface-container-highest);
+		transform: translateX(2px);
+	}
+
+	:global([data-theme="dark"]) .c7-related-hub-link:hover {
+		color: var(--7c-sys-on-surface);
+	}
+
+	.c7-related-hub-link:focus-visible {
+		outline: 2px solid var(--7c-sys-primary);
+		outline-offset: 2px;
+	}
+
+	.c7-related-grid {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 1.5rem;
+	}
+
+	@media (max-width: 900px) {
+		.c7-related-grid {
+			grid-template-columns: 1fr;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.c7-related-hub-link {
+			transition: none;
+		}
+	}
+</style>

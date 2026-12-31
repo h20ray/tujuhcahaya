@@ -65,6 +65,13 @@ export interface EditorialDict {
 	topics_label: string;
 	related_title: string;
 	aria_breadcrumbs: string;
+	updated_on: string;
+	toc_title: string;
+	toc_sections_count: string;
+	toc_aria: string;
+	inline_related_kicker: string;
+	inline_related_aria: string;
+	view_all_category: string;
 }
 
 export interface PaletteDict {
@@ -167,6 +174,8 @@ export interface AuthorDict {
 	aria_profile_named: string;
 	kicker_editorial: string;
 	kicker_written_by: string;
+	coverage_beats: string;
+	editorial_standards: string;
 }
 
 export interface FooterDict {

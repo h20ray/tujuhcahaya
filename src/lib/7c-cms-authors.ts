@@ -17,6 +17,9 @@ export const C7_AUTHORS: Record<
 		avatarUrl: string;
 		bioId: string;
 		bioEn: string;
+		expertiseId: string[];
+		expertiseEn: string[];
+		sameAs?: string[];
 	}
 > = {
 	h20ray: {
@@ -26,6 +29,8 @@ export const C7_AUTHORS: Record<
 		avatarUrl: "https://media.xlocal.id/tujuhcahaya/uploads/2025/09/cropped-IMG_20250331_000108_788.avif",
 		bioId: "Founder dan Pemimpin Umum Tujuhcahaya. Berfokus pada arsitektur media digital kontemporer, kurasi jurnalisme independen, dan konvergensi teknologi kreatif.",
 		bioEn: "Founder and Publisher at Tujuhcahaya. Focused on contemporary digital media architecture, independent journalism curation, and creative technology convergence.",
+		expertiseId: ["Media Digital", "Arsitektur Web", "Teknologi Kreatif"],
+		expertiseEn: ["Digital Media", "Web Architecture", "Creative Technology"],
 	},
 	elangelano: {
 		name: "Elang Elano",
@@ -34,6 +39,8 @@ export const C7_AUTHORS: Record<
 		avatarUrl: "https://media.xlocal.id/tujuhcahaya/uploads/2025/01/tj_pp-1-png.avif",
 		bioId: "Jurnalis dan redaktur Tujuhcahaya, meliput lanskap teknologi, kecerdasan buatan, budaya digital, dan inovasi masa depan.",
 		bioEn: "Journalist and editor at Tujuhcahaya, covering technology, artificial intelligence, digital culture, and future innovations.",
+		expertiseId: ["Teknologi", "Kecerdasan Buatan", "Gadget & Hardware"],
+		expertiseEn: ["Technology", "Artificial Intelligence", "Gadgets & Hardware"],
 	},
 	margarethanina: {
 		name: "Margaretha Nina",
@@ -42,6 +49,8 @@ export const C7_AUTHORS: Record<
 		avatarUrl: "https://media.xlocal.id/tujuhcahaya/uploads/2025/01/photo_2025-01-13_05-21-07.avif",
 		bioId: "Kurator musik dan budaya urban kontemporer, mengulas dinamika kreatif, seni arus bawah, dan gaya hidup modern.",
 		bioEn: "Curator of music and contemporary urban culture, reviewing creative scenes, underground art, and modern lifestyle.",
+		expertiseId: ["Musik", "Budaya Pop", "Gaya Hidup Urban"],
+		expertiseEn: ["Music", "Pop Culture", "Urban Lifestyle"],
 	},
 	wodemahendra: {
 		name: "Hendra Tujuhcahaya",
@@ -50,6 +59,8 @@ export const C7_AUTHORS: Record<
 		avatarUrl: "https://media.xlocal.id/tujuhcahaya/uploads/2025/01/tj_pp-4-png.avif",
 		bioId: "Pemimpin Redaksi Tujuhcahaya, mengawal standar jurnalisme berkualitas, investigasi mendalam, etika redaksi, dan keterbukaan informasi publik.",
 		bioEn: "Editor-in-Chief at Tujuhcahaya, guiding quality journalism standards, in-depth investigations, editorial ethics, and public transparency.",
+		expertiseId: ["Jurnalisme Investigatif", "Etika Redaksi", "Kebijakan Publik"],
+		expertiseEn: ["Investigative Journalism", "Editorial Ethics", "Public Policy"],
 	},
 	rachelpatricia: {
 		name: "Rachel Patricia",
@@ -58,6 +69,8 @@ export const C7_AUTHORS: Record<
 		avatarUrl: "https://media.xlocal.id/tujuhcahaya/uploads/2025/01/tj_pp-2-png.avif",
 		bioId: "Jurnalis lapangan yang aktif merekam dinamika sosial masyarakat, tren perkotaan, industri kreatif, dan isu generasi muda.",
 		bioEn: "Field reporter capturing social dynamics, urban trends, creative movements, and youth culture.",
+		expertiseId: ["Dinamika Sosial", "Industri Kreatif", "Budaya Digital"],
+		expertiseEn: ["Social Dynamics", "Creative Industry", "Digital Culture"],
 	},
 	sarahdilla: {
 		name: "Sarah Dilla",
@@ -66,6 +79,8 @@ export const C7_AUTHORS: Record<
 		avatarUrl: "https://media.xlocal.id/tujuhcahaya/uploads/2025/01/tj_pp-3-png.avif",
 		bioId: "Penulis riset dan jurnalis investigatif yang mengeksplorasi isu sosial-kultural, kebijakan publik, dan narasi kritis kontemporer.",
 		bioEn: "Research writer and investigative journalist exploring sociocultural developments, public policy, and critical narratives.",
+		expertiseId: ["Riset & Data", "Opini Kritis", "Sosial-Kultural"],
+		expertiseEn: ["Research & Data", "Critical Opinion", "Sociocultural Issues"],
 	},
 };
 
@@ -86,6 +101,17 @@ export const C7_BYLINE_ID_MAP: Record<string, string> = {
 	"0100MUNS3DJT76BFD04713B98E": "wodemahendra",
 	"0100MUNS3DJU33A11FDD2E6A64": "wodemahendra",
 };
+
+function normalizeSameAs(websiteUrl?: string | null, extra?: string[]): string[] | undefined {
+	const urls = new Set<string>();
+	for (const candidate of [...(extra ?? []), ...(websiteUrl ? [websiteUrl] : [])]) {
+		const trimmed = candidate.trim();
+		if (/^https?:\/\//i.test(trimmed)) {
+			urls.add(trimmed);
+		}
+	}
+	return urls.size > 0 ? Array.from(urls) : undefined;
+}
 
 /**
  * Resolve an author/byline into an authentic C7AuthorProfile with fallback to Redaksi
@@ -145,6 +171,8 @@ export function resolve7cAuthor(byline: C7RawByline, locale: Locale = "id"): C7A
 			avatarUrl,
 			archiveUrl,
 			websiteUrl: bylineObj?.websiteUrl ?? null,
+			sameAs: normalizeSameAs(bylineObj?.websiteUrl, knownAuthor.sameAs),
+			expertise: isEn ? knownAuthor.expertiseEn : knownAuthor.expertiseId,
 			isEditorialFallback: false,
 		};
 	}
@@ -168,6 +196,7 @@ export function resolve7cAuthor(byline: C7RawByline, locale: Locale = "id"): C7A
 			avatarUrl: null,
 			archiveUrl,
 			websiteUrl: bylineObj.websiteUrl ?? null,
+			sameAs: normalizeSameAs(bylineObj.websiteUrl),
 			isEditorialFallback: false,
 		};
 	}
@@ -183,7 +212,11 @@ export function resolve7cAuthor(byline: C7RawByline, locale: Locale = "id"): C7A
 			: "Media house digital independen yang mengeksplorasi jurnalisme investigatif, teknologi, kultur urban, musik, dan dinamika sosial masyarakat modern berpedoman pada standar jurnalisme berkualitas.",
 		avatarUrl: null,
 		archiveUrl: isEn ? "/en/redaksi" : "/redaksi",
-		websiteUrl: "https://tujuhcahaya.com",
+		websiteUrl: "https://www.tujuhcahaya.com",
+		sameAs: ["https://www.tujuhcahaya.com/redaksi"],
+		expertise: isEn
+			? ["Tech", "Gaming", "Music", "Pop Culture"]
+			: ["Teknologi", "Game", "Musik", "Budaya Pop"],
 		isEditorialFallback: true,
 	};
 }

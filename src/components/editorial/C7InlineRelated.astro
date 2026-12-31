@@ -1,0 +1,147 @@
+---
+/**
+ * C7InlineRelated — Contextual "Baca Juga" Mid-Article Internal Link Callout
+ *
+ * Designed strictly for MD3X Open Canvas: soft tonal surface, subtle pillar accent
+ * hairline, zero hard box borders, and anti-chromostereopsis dark-mode typography.
+ */
+
+import { type Locale, DEFAULT_LOCALE, use7cTranslation, get7cLocalizedPath } from "../../i18n/utils";
+
+export interface C7InlineRelatedItem {
+	slug: string;
+	title: string;
+}
+
+interface Props {
+	items: C7InlineRelatedItem[];
+	locale?: Locale;
+	pillar?: string;
+}
+
+const { items = [], locale = DEFAULT_LOCALE, pillar = "berita" } = Astro.props;
+const { t } = use7cTranslation(locale);
+
+const pillarVarMap: Record<string, string> = {
+	berita: "var(--7c-pillar-berita)",
+	game: "var(--7c-pillar-game)",
+	tech: "var(--7c-pillar-tech)",
+	gadgets: "var(--7c-pillar-tech)",
+	musik: "var(--7c-pillar-musik)",
+	budaya: "var(--7c-pillar-budaya)",
+	kesehatan: "var(--7c-pillar-kesehatan)",
+	lab: "var(--7c-pillar-lab)",
+};
+
+const normalizedPillar = (pillar || "berita").toLowerCase().trim();
+const accentColor = pillarVarMap[normalizedPillar] || "var(--7c-sys-primary)";
+---
+
+{items.length > 0 && (
+	<aside
+		class="c7-inline-related"
+		aria-label={t.editorial.inline_related_aria}
+		style={`--c7-inline-accent: ${accentColor};`}
+	>
+		<span class="c7-inline-related-kicker">{t.editorial.inline_related_kicker}</span>
+		<ul class="c7-inline-related-list">
+			{items.map((item) => (
+				<li class="c7-inline-related-item">
+					<a href={get7cLocalizedPath(`/${item.slug}`, locale)} class="c7-inline-related-link">
+						<span class="c7-inline-related-title">{item.title}</span>
+						<span class="c7-inline-related-arrow" aria-hidden="true">&rarr;</span>
+					</a>
+				</li>
+			))}
+		</ul>
+	</aside>
+)}
+
+<style>
+	.c7-inline-related {
+		margin: 2.25rem 0;
+		padding: 1.15rem 1.35rem;
+		background: var(--7c-sys-surface-container-low);
+		border-left: 3px solid var(--c7-inline-accent, var(--7c-sys-primary));
+		border-radius: 0 16px 16px 0;
+		box-shadow: var(--7c-sys-elevation-1);
+	}
+
+	.c7-inline-related-kicker {
+		display: inline-block;
+		font-family: var(--7c-font-mono);
+		font-size: 0.7rem;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--7c-sys-on-surface-variant);
+		margin-bottom: 0.55rem;
+	}
+
+	.c7-inline-related-list {
+		list-style: none !important;
+		margin: 0 !important;
+		padding: 0 !important;
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+
+	.c7-inline-related-item {
+		margin: 0 !important;
+		padding: 0;
+	}
+
+	.c7-inline-related-link {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.5rem 0.65rem;
+		min-height: 42px;
+		border-radius: 10px;
+		font-family: var(--7c-font-display);
+		font-size: 0.96rem;
+		font-weight: 500;
+		line-height: 1.4;
+		color: var(--7c-sys-on-surface) !important;
+		text-decoration: none !important;
+		transition: background-color 0.15s ease, transform 0.15s ease;
+	}
+
+	.c7-inline-related-link:hover {
+		background: var(--7c-sys-surface-container-high);
+		color: var(--7c-sys-on-surface) !important;
+	}
+
+	:global([data-theme="dark"]) .c7-inline-related-link:hover {
+		color: var(--7c-sys-on-surface) !important;
+	}
+
+	.c7-inline-related-link:focus-visible {
+		outline: 2px solid var(--7c-sys-primary);
+		outline-offset: 2px;
+	}
+
+	.c7-inline-related-title {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.c7-inline-related-arrow {
+		color: var(--7c-sys-on-surface-variant);
+		flex-shrink: 0;
+		transition: transform 0.15s ease;
+	}
+
+	.c7-inline-related-link:hover .c7-inline-related-arrow {
+		transform: translateX(3px);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.c7-inline-related-link,
+		.c7-inline-related-arrow {
+			transition: none;
+		}
+	}
+</style>

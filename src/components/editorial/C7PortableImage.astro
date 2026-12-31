@@ -1,0 +1,135 @@
+---
+/**
+ * C7PortableImage — Accessible & Aspect-Safe Portable Text Image Wrapper
+ *
+ * Handles BOTH standard EmDash `node.asset` image blocks AND flat `node.src` / `node.url`
+ * blocks (preventing EmDash Image.astro from silently dropping Hermes inline images),
+ * while guaranteeing descriptive alt fallbacks, lazy loading, async decoding, and
+ * natural aspect-ratio preservation (never cropping portraits or blowing up logos).
+ */
+
+import { PTImage } from "emdash/ui";
+
+interface ImageNode {
+	_type: "image";
+	_key?: string;
+	asset?: {
+		_ref?: string;
+		url?: string;
+		provider?: string;
+		meta?: {
+			width?: number;
+			height?: number;
+			[key: string]: unknown;
+		};
+	};
+	src?: string;
+	url?: string;
+	alt?: string;
+	caption?: string;
+	title?: string;
+	width?: number;
+	height?: number;
+	displayWidth?: number;
+	displayHeight?: number;
+	alignment?: "left" | "center" | "right" | "wide" | "full";
+	c7FallbackAlt?: string;
+	[key: string]: unknown;
+}
+
+interface Props {
+	node: ImageNode;
+}
+
+const { node } = Astro.props;
+
+function sanitizeImageSrc(raw: unknown): string {
+	if (typeof raw !== "string") return "";
+	const trimmed = raw.trim();
+	if (!trimmed) return "";
+	if (/^https?:\/\//i.test(trimmed)) return trimmed;
+	if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed;
+	return "";
+}
+
+function toPositiveInt(raw: unknown): number | undefined {
+	return typeof raw === "number" && Number.isFinite(raw) && raw > 0
+		? Math.round(raw)
+		: undefined;
+}
+
+const hasAsset = Boolean(node?.asset && (node.asset._ref || node.asset.url));
+const flatSrc = !hasAsset ? sanitizeImageSrc(node?.src || node?.url) : "";
+
+if (!hasAsset && !flatSrc) {
+	return null;
+}
+
+const resolvedAlt =
+	(typeof node.alt === "string" && node.alt.trim()) ||
+	(typeof node.caption === "string" && node.caption.trim()) ||
+	(typeof node.title === "string" && node.title.trim()) ||
+	(typeof node.c7FallbackAlt === "string" && node.c7FallbackAlt.trim()) ||
+	"Ilustrasi Tujuhcahaya";
+
+const renderWidth = toPositiveInt(node.displayWidth ?? node.width ?? node.asset?.meta?.width);
+const renderHeight = toPositiveInt(node.displayHeight ?? node.height ?? node.asset?.meta?.height);
+const caption = typeof node.caption === "string" && node.caption.trim() ? node.caption.trim() : "";
+
+const enrichedNode = hasAsset
+	? {
+			...node,
+			alt: resolvedAlt,
+			...(renderWidth && !node.width ? { width: renderWidth } : {}),
+			...(renderHeight && !node.height ? { height: renderHeight } : {}),
+		}
+	: null;
+---
+
+<div class="c7-pt-image-wrap">
+	{hasAsset && enrichedNode ? (
+		<PTImage node={enrichedNode as any} />
+	) : (
+		<figure class:list={["emdash-image", "c7-pt-flat-image", node.alignment && `emdash-image--align-${node.alignment}`]}>
+			<img
+				src={flatSrc}
+				alt={resolvedAlt}
+				title={typeof node.title === "string" ? node.title : undefined}
+				width={renderWidth}
+				height={renderHeight}
+				loading="lazy"
+				decoding="async"
+			/>
+			{caption && <figcaption>{caption}</figcaption>}
+		</figure>
+	)}
+</div>
+
+<style>
+	.c7-pt-image-wrap {
+		margin: 2.25rem 0;
+	}
+
+	.c7-pt-image-wrap :global(.emdash-image),
+	.c7-pt-flat-image {
+		margin: 0;
+	}
+
+	.c7-pt-image-wrap :global(img),
+	.c7-pt-flat-image img {
+		border-radius: 16px;
+		border: none;
+		box-shadow: var(--7c-sys-elevation-1);
+		max-width: 100%;
+		height: auto;
+		display: block;
+		margin-inline: auto;
+	}
+
+	.c7-pt-flat-image figcaption {
+		font-size: 0.85rem;
+		color: var(--7c-sys-on-surface-variant);
+		text-align: center;
+		margin-top: 0.75rem;
+	}
+</style>

@@ -23,6 +23,7 @@ export {
 	calc7cReadingTime,
 	format7cDate,
 	format7cCompactDate,
+	is7cSignificantlyUpdated,
 } from "./7c-cms-dates";
 
 export {

@@ -71,7 +71,14 @@
     "copied_label": "Copied!",
     "topics_label": "Related Topics:",
     "related_title": "Read Next: Related Stories",
-    "aria_breadcrumbs": "Page Breadcrumbs"
+    "aria_breadcrumbs": "Page Breadcrumbs",
+    "updated_on": "Updated",
+    "toc_title": "Table of Contents",
+    "toc_sections_count": "{count} sections",
+    "toc_aria": "Article table of contents",
+    "inline_related_kicker": "Read Also",
+    "inline_related_aria": "Related stories in this section",
+    "view_all_category": "View all {category}"
   },
   "palette": {
     "placeholder": "Search stories, destinations, radio songs, or actions...",
@@ -175,7 +182,9 @@
     "aria_profile": "Author Profile",
     "aria_profile_named": "Author Profile: {name}",
     "kicker_editorial": "OFFICIAL EDITORIAL",
-    "kicker_written_by": "WRITTEN BY"
+    "kicker_written_by": "WRITTEN BY",
+    "coverage_beats": "Coverage Beats",
+    "editorial_standards": "Editorial Standards"
   },
   "footer": {
     "tagline": "Independent digital media house exploring investigative journalism, emerging tech, urban culture, music, and contemporary Southeast Asian society.",

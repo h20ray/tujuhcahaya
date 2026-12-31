@@ -74,5 +74,7 @@ export interface C7AuthorProfile {
 	avatarUrl: string | null;
 	archiveUrl: string;
 	websiteUrl?: string | null;
+	sameAs?: string[];
+	expertise?: string[];
 	isEditorialFallback: boolean;
 }

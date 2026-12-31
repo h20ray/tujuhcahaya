@@ -1,0 +1,218 @@
+---
+/**
+ * C7AuthorHero — E-E-A-T Journalist Profile Hero Header
+ *
+ * Extracted from C7AuthorView to enforce 7C Monolith Guard (< 300 LOC).
+ */
+
+import type { C7AuthorProfile } from "../../lib/7c-cms";
+import { type Locale, DEFAULT_LOCALE, use7cTranslation, get7cLocalizedPath } from "../../i18n/utils";
+
+interface Props {
+	author: C7AuthorProfile;
+	total: number;
+	locale?: Locale;
+}
+
+const { author, total, locale = DEFAULT_LOCALE } = Astro.props;
+const { t, format } = use7cTranslation(locale);
+const countText = format(t.author.published_stories, {
+	count: total.toLocaleString(locale === "en" ? "en-US" : "id-ID"),
+});
+const expertise = Array.isArray(author.expertise) ? author.expertise : [];
+const editorialTeamUrl = get7cLocalizedPath("/redaksi", locale);
+const guidelinesUrl = get7cLocalizedPath("/pedoman-media-siber", locale);
+---
+
+<section class="c7-author-profile-hero" aria-label={t.author.aria_profile}>
+	<div class="c7-author-hero-wrap">
+		<div class="c7-author-hero-avatar">
+			{author.avatarUrl ? (
+				<img
+					src={author.avatarUrl}
+					alt={author.name}
+					width="88"
+					height="88"
+					loading="eager"
+					decoding="async"
+					class="c7-hero-avatar-img"
+				/>
+			) : (
+				<div class="c7-hero-avatar-fallback" aria-hidden="true">
+					{author.name.slice(0, 2).toUpperCase()}
+				</div>
+			)}
+		</div>
+
+		<div class="c7-author-hero-info">
+			<div class="c7-author-hero-badges">
+				<span class="c7-hero-kicker">{t.author.kicker}</span>
+				<span class="c7-hero-role">{author.role}</span>
+				<span class="c7-hero-count">{countText}</span>
+			</div>
+
+			<h1 class="c7-author-hero-name">{author.name}</h1>
+
+			{author.bio && <p class="c7-author-hero-bio">{author.bio}</p>}
+
+			<div class="c7-author-hero-meta">
+				{expertise.length > 0 && (
+					<div class="c7-hero-beats" aria-label={t.author.coverage_beats}>
+						<span class="c7-hero-beats-label">{t.author.coverage_beats}:</span>
+						{expertise.map((topic) => (
+							<span class="c7-hero-beat-chip">{topic}</span>
+						))}
+					</div>
+				)}
+				<div class="c7-hero-trust-links" aria-label={t.author.editorial_standards}>
+					<a href={editorialTeamUrl}>{t.footer.editorial_team}</a>
+					<span aria-hidden="true">&bull;</span>
+					<a href={guidelinesUrl}>{t.footer.cyber_guidelines}</a>
+				</div>
+			</div>
+		</div>
+	</div>
+</section>
+
+<style>
+	.c7-author-profile-hero {
+		background: var(--7c-sys-surface-container-low);
+		border-radius: 20px;
+		padding: 2rem;
+		margin-bottom: 2.5rem;
+		box-shadow: var(--7c-sys-elevation-1);
+	}
+
+	.c7-author-hero-wrap {
+		display: flex;
+		flex-direction: column;
+		gap: 1.5rem;
+		align-items: flex-start;
+	}
+
+	@media (min-width: 640px) {
+		.c7-author-hero-wrap {
+			flex-direction: row;
+			align-items: center;
+			gap: 2rem;
+		}
+	}
+
+	.c7-author-hero-avatar {
+		flex-shrink: 0;
+	}
+
+	.c7-hero-avatar-img {
+		border-radius: 50%;
+		object-fit: cover;
+		box-shadow: var(--7c-sys-elevation-1);
+	}
+
+	.c7-hero-avatar-fallback {
+		width: 88px;
+		height: 88px;
+		border-radius: 50%;
+		background: var(--7c-sys-primary);
+		color: var(--7c-sys-on-primary);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-weight: 600;
+		font-size: 1.75rem;
+	}
+
+	.c7-author-hero-badges {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		margin-bottom: 0.5rem;
+		flex-wrap: wrap;
+	}
+
+	.c7-hero-kicker {
+		font-family: var(--7c-font-mono);
+		font-size: 0.7rem;
+		font-weight: 600;
+		color: var(--7c-sys-on-surface-variant);
+		letter-spacing: 0.08em;
+	}
+
+	.c7-hero-role {
+		font-size: 0.8rem;
+		background: var(--7c-sys-surface-container-high);
+		padding: 0.22rem 0.65rem;
+		border-radius: 9999px;
+		font-weight: 500;
+		color: var(--7c-sys-on-surface-variant);
+	}
+
+	.c7-hero-count {
+		font-size: 0.8rem;
+		color: var(--7c-sys-on-surface-variant);
+	}
+
+	.c7-author-hero-name {
+		font-family: var(--7c-font-display);
+		font-size: 1.75rem;
+		font-weight: 500;
+		color: var(--7c-sys-on-surface);
+		margin: 0 0 0.5rem 0;
+	}
+
+	.c7-author-hero-bio {
+		font-size: 0.95rem;
+		color: var(--7c-sys-on-surface-variant);
+		line-height: 1.65;
+		margin: 0;
+		max-width: 720px;
+	}
+
+	.c7-author-hero-meta {
+		margin-top: 0.9rem;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem 1.25rem;
+	}
+
+	.c7-hero-beats {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+	}
+
+	.c7-hero-beats-label {
+		font-family: var(--7c-font-mono);
+		font-size: 0.72rem;
+		color: var(--7c-sys-on-surface-variant);
+	}
+
+	.c7-hero-beat-chip {
+		font-size: 0.74rem;
+		font-weight: 500;
+		padding: 0.2rem 0.6rem;
+		border-radius: 9999px;
+		background: var(--7c-sys-surface-container-high);
+		color: var(--7c-sys-on-surface);
+	}
+
+	.c7-hero-trust-links {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-size: 0.8rem;
+		color: var(--7c-sys-on-surface-variant);
+	}
+
+	.c7-hero-trust-links a {
+		color: var(--7c-sys-on-surface-variant);
+		font-weight: 500;
+		text-decoration: none;
+	}
+
+	.c7-hero-trust-links a:hover {
+		color: var(--7c-sys-on-surface);
+		text-decoration: underline;
+	}
+</style>

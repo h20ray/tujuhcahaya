@@ -57,8 +57,9 @@ const seo = getSeoMeta(entry, {
 });
 
 const categories = entry.data.terms?.category ?? [];
+const categorySlugs = categories.map((c: { slug?: string }) => c.slug).filter((s): s is string => Boolean(s));
 const { posts: relatedPosts } = isPost
-	? await get7cRelatedPosts(categories[0]?.slug, slug, 6, locale)
+	? await get7cRelatedPosts(categorySlugs, slug, 8, locale)
 	: { posts: [] };
 ---
 

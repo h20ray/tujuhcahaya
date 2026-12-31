@@ -20,6 +20,7 @@ type C7PtBlock = {
 		metadata?: { dimensions?: { width?: number; height?: number } };
 	};
 	url?: string;
+	src?: string;
 	width?: number;
 	height?: number;
 	alt?: string;
@@ -77,7 +78,7 @@ export function c7PortableToHtml(raw: string | null | undefined, base = ""): str
 			const tag = C7_PT_STYLES.has(b.style ?? "") ? b.style! : "p";
 			out.push(`<${tag}>${c7Spans(b, base)}</${tag}>`);
 		} else if (b._type === "image") {
-			const src = c7Abs(b.asset?.url || b.url || "", base);
+			const src = c7Abs(b.asset?.url || b.src || b.url || "", base);
 			if (!src) continue;
 			const rawW = b.width ?? b.asset?.width ?? b.asset?.metadata?.dimensions?.width;
 			const rawH = b.height ?? b.asset?.height ?? b.asset?.metadata?.dimensions?.height;

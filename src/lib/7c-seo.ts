@@ -30,13 +30,10 @@ export interface HreflangLink {
 /**
  * Known 1:1 Static Page Pairs between Indonesian and English editions
  */
-// Only pairs whose English side is a real, indexable page. Institutional pages such as
-// /tentang-kami are served in English by src/pages/en/[slug].astro, which is noindex and
-// canonical to the Indonesian original, so pairing them would point hreflang at a noindex page.
-// Add a pair back once the English page exists and is self-canonical.
+// Only pairs whose English side is a real, indexable page. Institutional pages, /en, and
+// /en/posts currently serve untranslated ID listings with noindex, so pairing them would
+// point hreflang at a noindex page. Add pairs back once real localized EN content exists.
 const STATIC_PAGE_PAIRS: Record<string, string> = {
-	"/": "/en",
-	"/posts": "/en/posts",
 	"/kirim-tulisan": "/en/submit",
 };
 

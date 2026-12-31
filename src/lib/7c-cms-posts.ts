@@ -2,9 +2,20 @@
  * 7C CMS Post Queries
  */
 
-import { getEmDashCollection, getEmDashEntry, decodeSlug } from "emdash";
+import { getEmDashCollection, getEmDashEntry, getTermsForEntries, decodeSlug } from "emdash";
+import duplicateRedirects from "../data/duplicate-redirects.json";
 import type { Locale } from "../i18n/utils";
 import type { C7PostEntry, C7AuthorPost, Get7cPostsOptions } from "./7c-cms-types";
+import { is7cAutopilotHexPost, is7cCorruptedTitle } from "./7c-seo-quality";
+
+const DUPLICATE_SLUGS = new Set(Object.keys(duplicateRedirects));
+
+function is7cCleanRecommendation(post: C7PostEntry, postSlug: string): boolean {
+	if (!postSlug || DUPLICATE_SLUGS.has(postSlug)) return false;
+	if (is7cCorruptedTitle(post.data?.title)) return false;
+	if (is7cAutopilotHexPost(postSlug, post.data?.featured_image)) return false;
+	return true;
+}
 
 /**
  * Fetch published posts sorted by publication date descending with optional locale filtering
@@ -63,7 +74,7 @@ export async function get7cEntryBySlug(rawSlug: string | undefined, locale?: Loc
 		}
 	}
 
-	// 2. Fallback to static pages collection (e.g. /tentang-kami, /redaksi)
+	// 2. Fallback to static pages collection (e.g. /about-us, /redaksi)
 	if (!entry) {
 		isPost = false;
 		const pageResult = await getEmDashEntry("pages", slug);
@@ -85,15 +96,28 @@ export async function get7cEntryBySlug(rawSlug: string | undefined, locale?: Loc
 export async function get7cSidebarPosts(currentSlug?: string, limit: number = 5, locale?: Locale) {
 	const queryArgs: Parameters<typeof getEmDashCollection>[1] = {
 		orderBy: { published_at: "desc" },
-		limit: limit + 3,
+		limit: limit + 8,
 	};
 	if (locale) {
 		queryArgs.locale = locale;
 	}
 
-	const result = await getEmDashCollection("posts", queryArgs);
+	let result = await getEmDashCollection("posts", queryArgs);
+	if (result.entries.length < limit && locale && locale !== "id") {
+		const fallbackResult = await getEmDashCollection("posts", {
+			...queryArgs,
+			locale: undefined,
+		});
+		if (fallbackResult.entries.length > result.entries.length) {
+			result = fallbackResult;
+		}
+	}
+
 	const posts = (result.entries as unknown as C7PostEntry[])
-		.filter((post) => (post.data.slug || post.id) !== currentSlug)
+		.filter((post) => {
+			const postSlug = post.data.slug || post.id;
+			return postSlug !== currentSlug && is7cCleanRecommendation(post, postSlug);
+		})
 		.slice(0, limit);
 
 	return {
@@ -103,45 +127,94 @@ export async function get7cSidebarPosts(currentSlug?: string, limit: number = 5,
 }
 
 /**
- * Fetch related posts by category or recent posts for bottom-of-article recommendations
+ * Fetch related posts prioritizing same-category canonical articles (excluding duplicates & spam),
+ * with multi-category, locale-fallback, and recent-post backfill so articles reliably show rich internal links.
  */
-export async function get7cRelatedPosts(categorySlug?: string, currentSlug?: string, limit: number = 3, locale?: Locale) {
-	let entries: C7PostEntry[] = [];
+export async function get7cRelatedPosts(
+	categorySlug?: string | string[],
+	currentSlug?: string,
+	limit: number = 6,
+	locale?: Locale,
+) {
+	const entries: C7PostEntry[] = [];
+	const seenSlugs = new Set<string>(currentSlug ? [currentSlug] : []);
 	let cacheHint: Awaited<ReturnType<typeof getEmDashCollection>>["cacheHint"] | null = null;
 
-	if (categorySlug) {
-		const catResult = await getEmDashCollection("posts", {
-			where: { category: categorySlug },
-			orderBy: { published_at: "desc" },
-			limit: limit + 2,
-			locale,
-		});
-		entries = (catResult.entries as unknown as C7PostEntry[]).filter(
-			(post) => (post.data.slug || post.id) !== currentSlug,
-		);
-		cacheHint = catResult.cacheHint;
+	const appendUnique = (items: C7PostEntry[]) => {
+		for (const post of items) {
+			const postSlug = post.data?.slug || post.id;
+			if (!postSlug || seenSlugs.has(postSlug) || !is7cCleanRecommendation(post, postSlug)) continue;
+			seenSlugs.add(postSlug);
+			entries.push(post);
+			if (entries.length >= limit) break;
+		}
+	};
+
+	const categoryList = (Array.isArray(categorySlug) ? categorySlug : categorySlug ? [categorySlug] : [])
+		.map((s) => s.trim())
+		.filter(Boolean);
+
+	const localesToTry: Array<Locale | undefined> =
+		locale && locale !== "id" ? [locale, undefined] : [locale];
+
+	// 1. Primary & secondary category matches (prioritizing same-category topical relevance)
+	for (const tryLocale of localesToTry) {
+		for (const cat of categoryList) {
+			if (entries.length >= limit) break;
+			const catResult = await getEmDashCollection("posts", {
+				where: { category: cat },
+				orderBy: { published_at: "desc" },
+				limit: limit + 6,
+				locale: tryLocale,
+			});
+			if (!cacheHint) cacheHint = catResult.cacheHint;
+			appendUnique(catResult.entries as unknown as C7PostEntry[]);
+		}
+		if (entries.length >= limit) break;
 	}
 
-	// Fallback to recent posts if not enough category posts found
+	// 2. Fallback to recent canonical posts if not enough same-category posts exist
 	if (entries.length < limit) {
-		const fallbackResult = await getEmDashCollection("posts", {
-			orderBy: { published_at: "desc" },
-			limit: limit + 3,
-			locale,
-		});
-		const seenSlugs = new Set([currentSlug, ...entries.map((p) => p.data.slug || p.id)]);
-		for (const post of fallbackResult.entries as unknown as C7PostEntry[]) {
-			const slug = post.data.slug || post.id;
-			if (!seenSlugs.has(slug)) {
-				entries.push(post);
-				seenSlugs.add(slug);
-				if (entries.length >= limit) break;
+		for (const tryLocale of localesToTry) {
+			if (entries.length >= limit) break;
+			const fallbackResult = await getEmDashCollection("posts", {
+				orderBy: { published_at: "desc" },
+				limit: limit + 8,
+				locale: tryLocale,
+			});
+			if (!cacheHint) cacheHint = fallbackResult.cacheHint;
+			appendUnique(fallbackResult.entries as unknown as C7PostEntry[]);
+		}
+	}
+
+	const finalPosts = entries.slice(0, limit);
+
+	// Hydrate category terms in one batched query if any related post is missing embedded terms
+	const missingTermsIds = finalPosts
+		.filter((p) => !p.data?.terms?.category || p.data.terms.category.length === 0)
+		.map((p) => p.data?.id || p.id)
+		.filter(Boolean);
+
+	if (missingTermsIds.length > 0) {
+		try {
+			const catsByEntry = await getTermsForEntries("posts", missingTermsIds, "category");
+			for (const post of finalPosts) {
+				if (post.data?.terms?.category && post.data.terms.category.length > 0) continue;
+				const hydrated = catsByEntry.get(post.data?.id || post.id);
+				if (hydrated && hydrated.length > 0) {
+					post.data.terms = {
+						...(post.data.terms ?? {}),
+						category: hydrated.map((c) => ({ label: c.label, slug: c.slug })),
+					};
+				}
 			}
+		} catch {
+			// Non-fatal: UI falls back gracefully to default pillar label/slug
 		}
 	}
 
 	return {
-		posts: entries.slice(0, limit),
+		posts: finalPosts,
 		cacheHint,
 	};
 }
@@ -179,7 +252,7 @@ export async function get7cPostsByAuthor(
 		const offset = Math.max(0, (page - 1) * limit);
 		const countRow = db
 			.prepare(
-				"SELECT count(DISTINCT p.id) as total FROM ec_posts p WHERE p.primary_byline_id = ? AND p.status = 'published'",
+				"SELECT count(DISTINCT p.id) as total FROM ec_posts p WHERE p.primary_byline_id = ? AND p.status = 'published' AND p.deleted_at IS NULL",
 			)
 			.get(byline.translation_group) as { total: number };
 
@@ -195,7 +268,7 @@ export async function get7cPostsByAuthor(
 				JOIN _emdash_bylines b ON p.primary_byline_id = b.translation_group AND b.locale = ?
 				LEFT JOIN content_taxonomies ct ON p.id = ct.entry_id AND ct.collection = 'posts'
 				LEFT JOIN taxonomies t ON ct.taxonomy_id = t.id AND t.name = 'category'
-				WHERE b.slug = ? AND p.status = 'published'
+				WHERE b.slug = ? AND p.status = 'published' AND p.deleted_at IS NULL
 				GROUP BY p.id
 				ORDER BY p.published_at DESC
 				LIMIT ? OFFSET ?;

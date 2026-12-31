@@ -17,6 +17,7 @@ interface Props {
 	locale?: Locale;
 	title?: string;
 	items?: FaqItem[];
+	emitSchema?: boolean;
 	class?: string;
 }
 
@@ -24,6 +25,7 @@ const {
 	locale = "id",
 	title = locale === "en" ? "Frequently Asked Questions" : "Pertanyaan yang Sering Diajukan",
 	items: customItems,
+	emitSchema = true,
 	class: className = "",
 } = Astro.props;
 
@@ -86,8 +88,9 @@ const jsonLd = build7cFaqJsonLd(faqs);
 		))}
 	</div>
 
-	<!-- Schema.org FAQPage Structured Data -->
-	<script type="application/ld+json" set:html={safeJsonLd(jsonLd)} />
+	{emitSchema && (
+		<script type="application/ld+json" set:html={safeJsonLd(jsonLd)} />
+	)}
 </section>
 
 <style>

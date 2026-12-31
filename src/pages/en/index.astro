@@ -2,7 +2,7 @@
 import { getTermsForEntries } from "emdash";
 import Base from "../../layouts/Base.astro";
 import C7IsometricStack from "../../components/ui/C7IsometricStack.astro";
-import { get7cPublishedPosts, get7cSiteIdentity } from "../../lib/7c-cms";
+import { get7cPublishedPosts } from "../../lib/7c-cms";
 import { build7cDispatchPreview, resolve7cArticleSource } from "../../lib/7c-dispatch";
 import { use7cTranslation } from "../../i18n/utils";
 
@@ -18,8 +18,6 @@ const { posts, cacheHint } = await get7cPublishedPosts({
 if (Astro.cache?.enabled && cacheHint) {
 	Astro.cache.set(cacheHint);
 }
-
-const { siteTitle } = await get7cSiteIdentity();
 
 const categoriesByEntry = await getTermsForEntries(
 	"posts",
@@ -45,6 +43,7 @@ const heroNewsList = posts.map((post) => {
 <Base
 	title="Tujuhcahaya — Independent Media on Gaming, Tech & Music"
 	description="Independent digital publication providing in-depth journalism, critical analysis, and fresh perspectives across gaming, technology, music, and pop culture."
+	robots="noindex, follow"
 	isHome={true}
 >
 	<!-- HERO SECTION: English Curated Dispatch -->

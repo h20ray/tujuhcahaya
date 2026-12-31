@@ -70,3 +70,21 @@ export function format7cCompactDate(dateInput: string | Date | null | undefined,
 		year: "numeric",
 	});
 }
+
+/**
+ * Determine whether an article's updatedAt timestamp is significantly newer than publishedAt
+ * (default threshold: > 24 hours) so we only display a visible "Diperbarui / Updated" badge
+ * for meaningful editorial updates rather than immediate post-publish tweaks.
+ */
+export function is7cSignificantlyUpdated(
+	publishedAt: string | Date | null | undefined,
+	updatedAt: string | Date | null | undefined,
+	thresholdHours: number = 24,
+): boolean {
+	if (!publishedAt || !updatedAt) return false;
+	const pubMs = (publishedAt instanceof Date ? publishedAt : new Date(publishedAt)).getTime();
+	const updMs = (updatedAt instanceof Date ? updatedAt : new Date(updatedAt)).getTime();
+	if (Number.isNaN(pubMs) || Number.isNaN(updMs)) return false;
+	return updMs - pubMs > thresholdHours * 60 * 60 * 1000;
+}
+

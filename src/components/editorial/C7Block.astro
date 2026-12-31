@@ -1,14 +1,18 @@
 ---
 /**
- * C7Block — Heading Hierarchy Guardian for Portable Text
+ * C7Block — Heading Hierarchy & Anchor ID Guardian for Portable Text
  *
- * Guarantees strict single-H1 page hierarchy:
- * Any author-entered 'h1' block is automatically demoted to 'h2'
- * to preserve document outline semantics and SEO compliance.
+ * Guarantees strict single-H1 page hierarchy (demotes author-entered h1 -> h2)
+ * and emits deterministic slugified `id` attributes on H2/H3 headings for
+ * Table of Contents navigation and Google jump-to-section sitelinks.
  */
 import type { BlockProps } from "astro-portabletext/types";
+import { extract7cBlockText, slugify7cHeading } from "../../lib/7c-portable-text";
 
-type TextAlignedNode = BlockProps["node"] & { textAlign?: string };
+type TextAlignedNode = BlockProps["node"] & {
+	textAlign?: string;
+	c7HeadingId?: string;
+};
 type Props = Omit<BlockProps, "node"> & { node: TextAlignedNode };
 
 const props = Astro.props as Props;
@@ -16,28 +20,33 @@ const { node, index: _index, isInline: _isInline, ...attrs } = props;
 
 const styleIs = (style: string) => style === node.style;
 
-function getAlignClass(align?: string): string {
+function getAlignClass(align?: string): string | undefined {
 	if (align === "center") return "has-text-align-center";
 	if (align === "right") return "has-text-align-right";
 	if (align === "justify") return "has-text-align-justify";
-	return "";
+	return undefined;
 }
 
 const alignClass = getAlignClass(node.textAlign);
+const isAnchorHeading = styleIs("h1") || styleIs("h2") || styleIs("h3");
+const headingId = isAnchorHeading
+	? (typeof node.c7HeadingId === "string" && node.c7HeadingId.trim()) ||
+		slugify7cHeading(extract7cBlockText(node))
+	: undefined;
 ---
 
 {
-	/* Single H1 Guard: demote h1 to h2 */
+	/* Single H1 Guard: demote h1 to h2 with deterministic anchor id */
 	styleIs("h1") ? (
-		<h2 class={alignClass} {...attrs}>
+		<h2 id={headingId} class={alignClass} {...attrs}>
 			<slot />
 		</h2>
 	) : styleIs("h2") ? (
-		<h2 class={alignClass} {...attrs}>
+		<h2 id={headingId} class={alignClass} {...attrs}>
 			<slot />
 		</h2>
 	) : styleIs("h3") ? (
-		<h3 class={alignClass} {...attrs}>
+		<h3 id={headingId} class={alignClass} {...attrs}>
 			<slot />
 		</h3>
 	) : styleIs("h4") ? (
@@ -56,10 +65,6 @@ const alignClass = getAlignClass(node.textAlign);
 		<blockquote class={alignClass} {...attrs}>
 			<slot />
 		</blockquote>
-	) : styleIs("normal") ? (
-		<p class={alignClass} {...attrs}>
-			<slot />
-		</p>
 	) : (
 		<p class={alignClass} {...attrs}>
 			<slot />
